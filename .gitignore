@@ -1,0 +1,17 @@
+# Build output
+target/
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.terraform/
+*.tfstate
+*.tfstate.*
+.env.local
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+.DS_Store
