@@ -45,6 +45,11 @@ public final class TicketAccess {
         return actor.may(Permission.REVIEW_SUGGESTIONS) && mayWorkOn(actor, ticket);
     }
 
+    /** Similar tickets come from all organizations, so only the helpdesk's staff may see them. */
+    public boolean mayFindSimilar(Actor actor) {
+        return actor.may(Permission.READ_TICKETS) && Visibility.of(actor) instanceof AllOrganizations;
+    }
+
     /** Internal comments are for the helpdesk's staff only. */
     public boolean seesInternalComments(Actor actor) {
         return actor.isStaff();
@@ -64,6 +69,9 @@ public final class TicketAccess {
         var state = ticket.state();
         if (mayComment(actor, ticket) && (ticket.isOpen() || (state instanceof Resolved && !actor.isStaff()))) {
             actions.add(TicketAction.COMMENT);
+            if (seesInternalComments(actor)) {
+                actions.add(TicketAction.COMMENT_INTERNALLY);
+            }
         }
         if (mayComment(actor, ticket) && ticket.isOpen() && ticket.attachments().size() < Ticket.MAX_ATTACHMENTS) {
             actions.add(TicketAction.ATTACH);
@@ -83,6 +91,9 @@ public final class TicketAccess {
         }
         if (suggestionToReview && ticket.isOpen() && mayReview(actor, ticket)) {
             actions.add(TicketAction.REVIEW_SUGGESTION);
+        }
+        if (mayFindSimilar(actor)) {
+            actions.add(TicketAction.FIND_SIMILAR);
         }
         return actions;
     }

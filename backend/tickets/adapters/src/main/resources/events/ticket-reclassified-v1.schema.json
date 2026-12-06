@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helpdesk.example.com/events/ticket-reclassified-v1",
+  "title": "TicketReclassified, version 1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "version",
+    "occurredAt",
+    "ticketId",
+    "category",
+    "priority"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "TicketReclassified"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ticketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "category": {
+      "enum": [
+        "NETWORK",
+        "HARDWARE",
+        "SOFTWARE",
+        "ACCOUNT",
+        "OUTAGE",
+        "OTHER"
+      ]
+    },
+    "priority": {
+      "enum": [
+        "LOW",
+        "NORMAL",
+        "HIGH",
+        "CRITICAL"
+      ]
+    },
+    "moveToTeam": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

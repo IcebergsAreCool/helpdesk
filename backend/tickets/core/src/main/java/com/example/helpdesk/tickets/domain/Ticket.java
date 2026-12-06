@@ -154,10 +154,10 @@ public final class Ticket {
 
     /** Closes a resolved ticket for good, once the period for reopening it has passed. */
     public void close(Instant now) {
-        if (!(state instanceof Resolved)) {
+        if (!(state instanceof Resolved(Instant _, String solution))) {
             throw new TicketNotResolved(number, state);
         }
-        state = new Closed(now);
+        state = new Closed(now, solution);
         record(new TicketClosed(id, now));
     }
 

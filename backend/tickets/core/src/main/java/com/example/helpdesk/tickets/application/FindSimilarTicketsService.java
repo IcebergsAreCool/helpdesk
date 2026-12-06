@@ -5,8 +5,6 @@ import com.example.helpdesk.kernel.UnitOfWork;
 import com.example.helpdesk.tickets.application.FindSimilarTicketsOutcome.Found;
 import com.example.helpdesk.tickets.application.FindSimilarTicketsOutcome.NotAllowed;
 import com.example.helpdesk.tickets.application.FindSimilarTicketsOutcome.NotFound;
-import com.example.helpdesk.tickets.application.Visibility.AllOrganizations;
-import com.example.helpdesk.tickets.application.Visibility.OneOrganization;
 import com.example.helpdesk.tickets.domain.TicketNumber;
 
 /**
@@ -32,11 +30,8 @@ public final class FindSimilarTicketsService implements FindSimilarTickets {
 
     @Override
     public FindSimilarTicketsOutcome find(TicketNumber number, Actor actor) {
-        switch (Visibility.of(actor)) {
-            case OneOrganization _ -> {
-                return new NotAllowed("Similar tickets are only shown to the helpdesk's staff.");
-            }
-            case AllOrganizations _ -> { }
+        if (!access.mayFindSimilar(actor)) {
+            return new NotAllowed("Similar tickets are only shown to the helpdesk's staff.");
         }
         var found = unitOfWork.inTransaction(() -> tickets.byNumber(number)
                 .filter(ticket -> access.maySee(actor, ticket)));

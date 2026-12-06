@@ -10,6 +10,7 @@ import com.example.helpdesk.tickets.application.AddAttachmentOutcome.NotAllowed;
 import com.example.helpdesk.tickets.application.AddAttachmentOutcome.NotFound;
 import com.example.helpdesk.tickets.application.AddAttachmentOutcome.NotOpen;
 import com.example.helpdesk.tickets.application.Attachments.IncomingFile;
+import com.example.helpdesk.tickets.application.Attachments.StoredFile;
 import com.example.helpdesk.tickets.domain.Attachment;
 import com.example.helpdesk.tickets.domain.AttachmentLimitReached;
 import com.example.helpdesk.tickets.domain.ReopenPeriodExpired;
@@ -20,6 +21,7 @@ import com.example.helpdesk.tickets.domain.TicketNotResolved;
 import com.example.helpdesk.tickets.domain.TicketNumber;
 import com.example.helpdesk.tickets.domain.TicketRuleBroken;
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Checks the rules, stores the file, and only then adds its record to the
@@ -27,6 +29,8 @@ import java.time.Clock;
  * nightly clean-up of the storage removes; never a record without a file.
  */
 public final class AddAttachmentService implements AddAttachment {
+
+    private static final int ATTEMPTS = 3;
 
     private final Tickets tickets;
     private final Attachments attachments;
@@ -47,8 +51,12 @@ public final class AddAttachmentService implements AddAttachment {
 
     @Override
     public AddAttachmentOutcome add(TicketNumber number, IncomingFile file, Actor actor) {
+        // A file does not depend on the version the user saw: when the ticket
+        // changes in between, for example by its assignment, the file is added
+        // again to the new version. It is stored only once.
+        var stored = new AtomicReference<StoredFile>();
         try {
-            return unitOfWork.inTransaction(() -> {
+            return unitOfWork.inTransactionRetrying(ATTEMPTS, () -> {
                 var found = tickets.byNumber(number).filter(ticket -> access.maySee(actor, ticket));
                 if (found.isEmpty()) {
                     return new NotFound(number);
@@ -59,12 +67,12 @@ public final class AddAttachmentService implements AddAttachment {
                 }
                 try {
                     ticket.checkAttachmentAllowed();
-                    var stored = attachments.store(ticket.id(), file);
-                    ticket.attach(new Attachment(stored.key(), stored.name(), stored.type(), stored.size(),
-                            stored.sha256(), actor.user(), clock.instant()));
+                    var saved = stored.updateAndGet(done -> done != null ? done : attachments.store(ticket.id(), file));
+                    ticket.attach(new Attachment(saved.key(), saved.name(), saved.type(), saved.size(),
+                            saved.sha256(), actor.user(), clock.instant()));
                     var version = tickets.update(ticket);
                     audit.record(actor, "ticket.file-attached", ticket.number());
-                    return new Added(ticket.number(), stored.key(), version);
+                    return new Added(ticket.number(), saved.key(), version);
                 } catch (TicketRuleBroken broken) {
                     return switch (broken) {
                         case TicketNotOpen notOpen -> new NotOpen(notOpen.number(), notOpen.state());

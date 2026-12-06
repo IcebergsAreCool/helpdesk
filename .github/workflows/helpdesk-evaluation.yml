@@ -1,0 +1,54 @@
+# Measures the triage model with the evaluation set (Chapter 20): every
+# night, and in every pull request that changes the prompt, the answer, the
+# check, the configured model, or the set itself. It runs only where the
+# repository says that the AI gateway of the test environment is reachable:
+#   vars.HELPDESK_AI_GATEWAY_URL   the gateway's address
+#   secrets.HELPDESK_AI_GATEWAY_KEY the helpdesk's key for it
+name: helpdesk-evaluation
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  pull_request:
+    paths:
+      - "code/backend/tickets/adapters/src/main/java/com/example/helpdesk/tickets/adapters/ai/**"
+      - "code/backend/tickets/core/src/main/java/com/example/helpdesk/tickets/domain/TriageCheck.java"
+      - "code/backend/tickets/adapters/src/evaluation/**"
+      - "code/backend/app/src/main/resources/application.properties"
+      - ".github/workflows/helpdesk-evaluation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helpdesk-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluation:
+    name: Triage evaluation
+    if: vars.HELPDESK_AI_GATEWAY_URL != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      # Each case goes through the real adapter and the core's check; the run
+      # fails if a field's score falls more than two points below the baseline.
+      - name: Evaluate
+        working-directory: code/backend
+        env:
+          AI_GATEWAY_URL: ${{ vars.HELPDESK_AI_GATEWAY_URL }}
+          AI_GATEWAY_KEY: ${{ secrets.HELPDESK_AI_GATEWAY_KEY }}
+        run: ./mvnw -B --no-transfer-progress verify -Pevaluation -pl app -am
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: triage-evaluation
+          path: code/backend/app/target/evaluation/
+          if-no-files-found: ignore

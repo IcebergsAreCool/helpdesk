@@ -67,7 +67,7 @@ public final class TicketBuilder {
         if (responsible == null) {
             assignedTo("network", "agent-0815");
         }
-        state = new Closed(at);
+        state = new Closed(at, "Restarted the router.");
         return this;
     }
 

@@ -32,6 +32,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -170,7 +171,7 @@ public final class MaintainCustomersService implements MaintainCustomers {
         var opens = Values.parse("contract.opens", input.opens(), text -> parse(text, LocalTime::parse, "time.format"), violations);
         var closes = Values.parse("contract.closes", input.closes(), text -> parse(text, LocalTime::parse, "time.format"), violations);
         Set<DayOfWeek> days = input.workingDays() == null ? Set.of() : input.workingDays().stream()
-                .map(day -> Values.parse("contract.workingDays", day, text -> parse(text.toUpperCase(), DayOfWeek::valueOf, "day.unknown"), violations))
+                .map(day -> Values.parse("contract.workingDays", day, text -> parse(text.toUpperCase(Locale.ROOT), DayOfWeek::valueOf, "day.unknown"), violations))
                 .flatMap(Optional::stream).collect(Collectors.toSet());
         Set<LocalDate> holidays = input.holidays() == null ? Set.of() : input.holidays().stream()
                 .map(day -> Values.parse("contract.holidays", day, text -> parse(text, LocalDate::parse, "date.format"), violations))

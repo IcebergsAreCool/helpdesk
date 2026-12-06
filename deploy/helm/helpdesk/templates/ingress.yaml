@@ -1,0 +1,29 @@
+# The platform team's ingress receives the API gateway's traffic, with
+# mutual TLS, and passes it to the application and to Alloy (Chapter 23).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: helpdesk
+  labels:
+    {{- include "helpdesk.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.host }}
+      http:
+        paths:
+          # The browser's telemetry: the API gateway turns /faro/collect into /collect.
+          - path: /collect
+            pathType: Exact
+            backend:
+              service:
+                name: alloy
+                port:
+                  name: faro
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: helpdesk
+                port:
+                  name: http

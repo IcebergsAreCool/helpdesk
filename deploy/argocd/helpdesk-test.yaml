@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: helpdesk-test
+  namespace: argocd
+spec:
+  project: helpdesk
+  source:
+    repoURL: https://git.example.com/helpdesk/helpdesk.git
+    targetRevision: main
+    path: code/deploy/helm/helpdesk
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-test.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: helpdesk-test
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false

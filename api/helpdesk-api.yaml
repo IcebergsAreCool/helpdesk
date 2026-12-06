@@ -1,0 +1,1640 @@
+---
+components:
+  schemas:
+    AssignmentDetails:
+      type: object
+      properties:
+        ticketId:
+          $ref: "#/components/schemas/UUID"
+        team:
+          type: string
+        agent:
+          type: string
+    AttachmentDetails:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        size:
+          type: integer
+          format: int64
+        addedBy:
+          type: string
+        addedAt:
+          $ref: "#/components/schemas/Instant"
+    CommentDetails:
+      type: object
+      properties:
+        author:
+          type: string
+        authorKind:
+          type: string
+        text:
+          type: string
+        writtenAt:
+          $ref: "#/components/schemas/Instant"
+        internal:
+          type: boolean
+    CommentRequest:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          maxLength: 50000
+        internal:
+          type: boolean
+        waitForCustomer:
+          type: boolean
+    Contact:
+      type: object
+      properties:
+        user:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+    ContactRequest:
+      type: object
+      required:
+      - user
+      - name
+      - email
+      properties:
+        user:
+          type: string
+          maxLength: 200
+        name:
+          type: string
+          maxLength: 500
+        email:
+          type: string
+          maxLength: 320
+    Contract:
+      type: object
+      properties:
+        level:
+          type: string
+        zone:
+          type: string
+        opens:
+          type: string
+        closes:
+          type: string
+        workingDays:
+          type: array
+          items:
+            type: string
+        holidays:
+          type: array
+          items:
+            type: string
+        targets:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/Targets"
+    ContractRequest:
+      type: object
+      required:
+      - level
+      - zone
+      - opens
+      - closes
+      - workingDays
+      - holidays
+      - targets
+      properties:
+        level:
+          type: string
+        zone:
+          type: string
+        opens:
+          type: string
+        closes:
+          type: string
+        workingDays:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          maxItems: 7
+        holidays:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          maxItems: 400
+        targets:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TargetsRequest"
+          maxProperties: 10
+    CreateTicketRequest:
+      type: object
+      required:
+      - title
+      - description
+      - category
+      - priority
+      properties:
+        title:
+          type: string
+          maxLength: 1000
+        description:
+          type: string
+          maxLength: 50000
+        category:
+          type: string
+        priority:
+          type: string
+    CustomerDetails:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        contract:
+          $ref: "#/components/schemas/Contract"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contact"
+    EscalationDetails:
+      type: object
+      properties:
+        ticketId:
+          $ref: "#/components/schemas/UUID"
+        agent:
+          type: string
+        deadline:
+          type: string
+        missed:
+          type: boolean
+        at:
+          $ref: "#/components/schemas/Instant"
+    Instant:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T16:15:50Z
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type:
+          - string
+          - "null"
+        organization:
+          type:
+          - string
+          - "null"
+        permissions:
+          type: array
+          items:
+            type: string
+    PartnerAlarm:
+      type: object
+      required:
+      - severity
+      - host
+      - check
+      - message
+      properties:
+        severity:
+          type: string
+          pattern: critical|major|minor|warning
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+        check:
+          type: string
+          minLength: 1
+          maxLength: 255
+        message:
+          type: string
+          maxLength: 10000
+    PartnerTicket:
+      type: object
+      properties:
+        number:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        priority:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        solution:
+          type:
+          - string
+          - "null"
+    PartnerTicketCreated:
+      type: object
+      properties:
+        number:
+          type: string
+    PartnerTicketRequest:
+      type: object
+      required:
+      - title
+      - description
+      - category
+      - priority
+      properties:
+        title:
+          type: string
+          maxLength: 1000
+        description:
+          type: string
+          maxLength: 50000
+        category:
+          type: string
+        priority:
+          type: string
+    ReassignRequest:
+      type: object
+      required:
+      - team
+      properties:
+        team:
+          type: string
+        agent:
+          type: string
+    RegisterCustomerRequest:
+      type: object
+      required:
+      - id
+      - name
+      - contract
+      properties:
+        id:
+          type: string
+          maxLength: 200
+        name:
+          type: string
+          maxLength: 500
+        contract:
+          $ref: "#/components/schemas/ContractRequest"
+    ReopenRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          maxLength: 5000
+    ResolveRequest:
+      type: object
+      required:
+      - solution
+      properties:
+        solution:
+          type: string
+          maxLength: 50000
+    ReviewRequest:
+      type: object
+      properties:
+        category:
+          type: string
+        priority:
+          type: string
+        teamAccepted:
+          type: boolean
+    SaveTeamRequest:
+      type: object
+      required:
+      - name
+      - skills
+      - members
+      - customers
+      properties:
+        name:
+          type: string
+          maxLength: 500
+        skills:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          maxItems: 50
+        members:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          maxItems: 500
+        customers:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+          maxItems: 5000
+    ServiceLevelDetails:
+      type: object
+      properties:
+        priority:
+          type: string
+        running:
+          type: boolean
+        paused:
+          type: boolean
+        used:
+          type: string
+        responseTarget:
+          type:
+          - string
+          - "null"
+        resolutionTarget:
+          type:
+          - string
+          - "null"
+        responded:
+          type: boolean
+    SimilarTicketDetails:
+      type: object
+      properties:
+        number:
+          type: string
+        title:
+          type: string
+        solution:
+          type: string
+    SuggestionDetails:
+      type: object
+      properties:
+        category:
+          type:
+          - string
+          - "null"
+        priority:
+          type:
+          - string
+          - "null"
+        team:
+          type:
+          - string
+          - "null"
+        summary:
+          type:
+          - string
+          - "null"
+        reviewed:
+          type: boolean
+    Targets:
+      type: object
+      properties:
+        response:
+          type: string
+        resolution:
+          type: string
+    TargetsRequest:
+      type: object
+      required:
+      - response
+      - resolution
+      properties:
+        response:
+          type: string
+        resolution:
+          type: string
+    TeamDetails:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        members:
+          type: array
+          items:
+            type: string
+        customers:
+          type: array
+          items:
+            type: string
+    TicketCreatedResponse:
+      type: object
+      properties:
+        number:
+          type: string
+    TicketDetails:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        number:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        solution:
+          type:
+          - string
+          - "null"
+        customer:
+          type: string
+        reporter:
+          type: string
+        team:
+          type:
+          - string
+          - "null"
+        agent:
+          type:
+          - string
+          - "null"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        serviceLevel:
+          type: string
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentDetails"
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentDetails"
+        suggestion:
+          anyOf:
+          - $ref: "#/components/schemas/SuggestionDetails"
+          - type: "null"
+        actions:
+          type: array
+          items:
+            type: string
+    TicketListItem:
+      type: object
+      properties:
+        number:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        status:
+          type: string
+        customer:
+          type: string
+        team:
+          type:
+          - string
+          - "null"
+        agent:
+          type:
+          - string
+          - "null"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        serviceLevel:
+          type: string
+    TicketNumber:
+      type: string
+      pattern: "^HD-\\d{6}$"
+      examples:
+      - HD-004711
+    TicketPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketListItem"
+        next:
+          type:
+          - string
+          - "null"
+    UUID:
+      type: string
+      format: uuid
+      pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+    Violation:
+      type: object
+      description: One field that broke a rule. The frontend shows a text for each
+        code.
+      properties:
+        field:
+          type: string
+          description: "The field, as named in the request"
+        code:
+          type: string
+          description: "A stable code, such as title.length"
+        message:
+          type: string
+          description: "An English explanation, for developers"
+      required:
+      - field
+      - code
+      - message
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details. Further members depend on the type.
+      properties:
+        type:
+          type: string
+          description: A URI that names the kind of problem; clients decide by it
+        title:
+          type: string
+          description: A short summary of the kind of problem
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+          description: "What happened in this case, for people"
+        violations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Violation"
+        traceId:
+          type: string
+          description: "The trace of the request, for the helpdesk's support"
+      required:
+      - type
+      - title
+      - status
+  securitySchemes:
+    Keycloak:
+      description: An access token of the company's Keycloak. The web app sends its
+        session cookie instead.
+      type: openIdConnect
+      openIdConnectUrl: https://login.example.com/realms/company/.well-known/openid-configuration
+openapi: 3.1.0
+tags:
+- name: Frontend
+- name: Partner
+paths:
+  /api/assignments/{ticketId}/reassign:
+    post:
+      summary: Move a ticket to another team or agent
+      tags:
+      - Frontend
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReassignRequest"
+        required: true
+      responses:
+        "200":
+          description: The ticket was moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:reassign
+  /api/customers:
+    post:
+      summary: Register a customer with a contract
+      tags:
+      - Frontend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterCustomerRequest"
+        required: true
+      responses:
+        "201":
+          description: The customer was registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+    get:
+      summary: All customers
+      tags:
+      - Frontend
+      responses:
+        "200":
+          description: "The customers, by name"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+  /api/customers/{id}:
+    get:
+      summary: One customer with contract and contacts
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+  /api/customers/{id}/contacts:
+    post:
+      summary: Add a contact person to a customer
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactRequest"
+        required: true
+      responses:
+        "200":
+          description: The contact was added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+  /api/customers/{id}/contacts/{user}:
+    delete:
+      summary: Erase a contact person; every module removes their personal data
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: user
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The contact was erased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+  /api/customers/{id}/contract:
+    put:
+      summary: Change a customer's contract
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractRequest"
+        required: true
+      responses:
+        "200":
+          description: The contract was changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - contract:maintain
+  /api/me:
+    get:
+      summary: The logged-in user and their permissions
+      tags:
+      - Frontend
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak: []
+  /api/service-levels/{ticketId}:
+    get:
+      summary: "How much of a ticket's targets is used, in business hours"
+      tags:
+      - Frontend
+      parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The ticket's service level
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceLevelDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+  /api/teams:
+    get:
+      summary: "All teams, for administrators and team leads"
+      tags:
+      - Frontend
+      responses:
+        "200":
+          description: "The teams, by name"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - team:maintain
+        - ticket:reassign
+  /api/teams/{id}:
+    put:
+      summary: Create or change a team
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveTeamRequest"
+        required: true
+      responses:
+        "200":
+          description: The team was saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - team:maintain
+  /api/teams/{id}/escalations:
+    get:
+      summary: The latest deadlines at risk or missed in one of the user's teams
+      tags:
+      - Frontend
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Up to fifty escalations, newest first"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EscalationDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+  /api/tickets:
+    get:
+      summary: "List the tickets the user may see, newest first"
+      tags:
+      - Frontend
+      parameters:
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: size
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 25
+      - name: state
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+      - name: team
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: One page of tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketPage"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+    post:
+      summary: Open a ticket for the user's organization
+      tags:
+      - Frontend
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTicketRequest"
+        required: true
+      responses:
+        "201":
+          description: The ticket was opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketCreatedResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:create
+  /api/tickets/{number}:
+    get:
+      summary: "One ticket, as the user may see it, with the actions the user may\
+        \ take"
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      responses:
+        "200":
+          description: The ticket; its version is in the ETag
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+  /api/tickets/{number}/attachments:
+    post:
+      summary: "Add a file to a ticket: an image, a PDF, or a text file of up to 20\
+        \ MB"
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+        required: true
+      responses:
+        "201":
+          description: The file was added; the new version is in the ETag
+          headers:
+            Location:
+              description: The address for downloading the file
+              schema:
+                type: string
+            ETag:
+              description: The ticket's new version
+              schema:
+                type: string
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:comment
+  /api/tickets/{number}/attachments/{key}:
+    get:
+      summary: "Download a file: redirects to a link that works for five minutes"
+      tags:
+      - Frontend
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: .+
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      responses:
+        "303":
+          description: A link to the file in the storage
+          headers:
+            Location:
+              description: "The link, which works for five minutes"
+              schema:
+                type: string
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+  /api/tickets/{number}/comments:
+    post:
+      summary: Comment on a ticket; an agent may wait for the customer's answer
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentRequest"
+        required: true
+      responses:
+        "204":
+          description: The comment was added; the new version is in the ETag
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:comment
+  /api/tickets/{number}/reopen:
+    post:
+      summary: Reopen a resolved ticket within fourteen days
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenRequest"
+        required: true
+      responses:
+        "204":
+          description: The ticket was reopened; the new version is in the ETag
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:reopen
+  /api/tickets/{number}/resolve:
+    post:
+      summary: Resolve a ticket with a solution
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveRequest"
+        required: true
+      responses:
+        "204":
+          description: The ticket was resolved; the new version is in the ETag
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:resolve
+  /api/tickets/{number}/similar:
+    get:
+      summary: "Solved tickets with a similar problem, for the helpdesk's staff"
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      responses:
+        "200":
+          description: Up to five similar tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SimilarTicketDetails"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+  /api/tickets/{number}/suggestion/review:
+    post:
+      summary: "Accept, change, or ignore the model's suggestion for a ticket"
+      tags:
+      - Frontend
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+        required: true
+      responses:
+        "204":
+          description: The review was recorded; the new version is in the ETag
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - suggestion:review
+  /partner/v1/alarms:
+    post:
+      summary: Open a ticket for an alarm of the partner's monitoring
+      tags:
+      - Partner
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: \S
+          maxLength: 100
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerAlarm"
+        required: true
+      responses:
+        "201":
+          description: A ticket was opened for the alarm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerTicketCreated"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:create
+  /partner/v1/tickets:
+    post:
+      summary: Open a ticket for the partner's customer
+      tags:
+      - Partner
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: \S
+          maxLength: 100
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerTicketRequest"
+        required: true
+      responses:
+        "201":
+          description: The ticket was opened; a repeated request receives the same
+            answer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerTicketCreated"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:create
+  /partner/v1/tickets/{number}:
+    get:
+      summary: The state of one of the partner's tickets
+      tags:
+      - Partner
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TicketNumber"
+      responses:
+        "200":
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerTicket"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          description: "A problem, described as RFC 9457 Problem Details"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security:
+      - Keycloak:
+        - ticket:read
+info:
+  title: Helpdesk API
+  version: "1"
+  description: The frontend API (tag Frontend) and the partner API (tag Partner) of
+    the helpdesk.

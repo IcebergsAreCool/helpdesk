@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helpdesk.example.com/events/ticket-created-v1",
+  "title": "TicketCreated, version 1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "version",
+    "occurredAt",
+    "ticketId",
+    "number",
+    "customerId",
+    "category",
+    "priority"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "TicketCreated"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ticketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "number": {
+      "type": "string",
+      "pattern": "^HD-\\d{6}$"
+    },
+    "customerId": {
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "NETWORK",
+        "HARDWARE",
+        "SOFTWARE",
+        "ACCOUNT",
+        "OUTAGE",
+        "OTHER"
+      ]
+    },
+    "priority": {
+      "enum": [
+        "LOW",
+        "NORMAL",
+        "HIGH",
+        "CRITICAL"
+      ]
+    }
+  }
+}

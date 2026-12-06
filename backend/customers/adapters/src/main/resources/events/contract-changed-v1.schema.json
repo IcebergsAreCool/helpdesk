@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helpdesk.example.com/events/contract-changed-v1",
+  "title": "ContractChanged, version 1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "version",
+    "occurredAt",
+    "customerId",
+    "level",
+    "supportHours",
+    "targets"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "ContractChanged"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "customerId": {
+      "type": "string"
+    },
+    "level": {
+      "enum": [
+        "BASIC",
+        "STANDARD",
+        "PREMIUM"
+      ]
+    },
+    "supportHours": {
+      "type": "object",
+      "description": "Times are local to the zone",
+      "required": [
+        "zone",
+        "opens",
+        "closes",
+        "workingDays",
+        "holidays"
+      ],
+      "properties": {
+        "zone": {
+          "type": "string",
+          "description": "An IANA time zone, such as Europe/Berlin"
+        },
+        "opens": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+        },
+        "closes": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}(:\\d{2})?$"
+        },
+        "workingDays": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ]
+          }
+        },
+        "holidays": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "targets": {
+      "type": "object",
+      "description": "The targets for each priority, as ISO-8601 durations of business time",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "response",
+          "resolution"
+        ],
+        "properties": {
+          "response": {
+            "type": "string",
+            "format": "duration"
+          },
+          "resolution": {
+            "type": "string",
+            "format": "duration"
+          }
+        }
+      }
+    }
+  }
+}

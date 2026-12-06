@@ -1,0 +1,28 @@
+replicas: 2
+
+image:
+  repository: registry.example.com/helpdesk/helpdesk
+  tag: 1.9.0-42-g3f9a2c1
+
+host: helpdesk-test.example.com
+
+config:
+  ENVIRONMENT: test
+  HELPDESK_DB_URL: jdbc:postgresql://pg-test.db.example.com:5432/helpdesk?sslmode=verify-full
+  KEYCLOAK_URL: https://login-test.example.com
+  KAFKA_BOOTSTRAP_SERVERS: kafka-test.messaging.example.com:9093
+  S3_ENDPOINT: https://s3-test.storage.example.com
+  AI_GATEWAY_URL: https://ai-gateway-test.example.com
+  MALWARE_SCANNER_URL: https://scanner-test.storage.example.com/v1/scan
+  OTEL_EXPORTER_ENDPOINT: http://alloy:4317
+
+secrets:
+  store: company-vault
+  path: helpdesk/test
+
+alloy:
+  secretsPath: helpdesk/test-alloy
+
+smokeTest:
+  knownTicket: HD-000001
+  openTicket: true

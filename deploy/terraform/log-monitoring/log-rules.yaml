@@ -1,0 +1,43 @@
+# The helpdesk's rules for the company's log monitoring, in the format the
+# operations team defines (Chapter 21). A rule matches the fixed fields of a
+# log entry; when it matches often enough, an incident is opened in the IT
+# ticket system, assigned to the application team, with the runbook linked.
+rules:
+  - id: helpdesk-kafka-unreachable
+    match:
+      service.name: helpdesk
+      errorCode: HD-KAFKA-001
+    threshold:
+      count: 5
+      window: 5m
+    incident:
+      severity: 2
+      assignmentGroup: helpdesk-application-team
+      summary: The helpdesk cannot publish events to Kafka
+      runbook: https://runbooks.example.com/helpdesk/kafka-unreachable
+
+  - id: helpdesk-database-unreachable
+    match:
+      service.name: helpdesk
+      errorCode: HD-DB-001
+    threshold:
+      count: 3
+      window: 2m
+    incident:
+      severity: 1
+      assignmentGroup: helpdesk-application-team
+      summary: A helpdesk module cannot reach its database
+      runbook: https://runbooks.example.com/helpdesk/database-unreachable
+
+  - id: helpdesk-storage-unreachable
+    match:
+      service.name: helpdesk
+      errorCode: HD-STORE-001
+    threshold:
+      count: 5
+      window: 5m
+    incident:
+      severity: 3
+      assignmentGroup: helpdesk-application-team
+      summary: The helpdesk cannot reach the object storage for attachments
+      runbook: https://runbooks.example.com/helpdesk/storage-unreachable

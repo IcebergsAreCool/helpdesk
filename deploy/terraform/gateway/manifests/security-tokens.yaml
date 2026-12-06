@@ -1,0 +1,25 @@
+# The gateway checks the access token before a request reaches the cluster.
+# A request without a token passes, so that the application can answer an
+# AI agent with the discovery information it needs to log in (Chapter 17);
+# an invalid token is rejected here.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: helpdesk-tokens
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: helpdesk-tokens
+  jwt:
+    optional: true
+    providers:
+      - name: keycloak
+        issuer: ${keycloak_url}/realms/company
+        audiences:
+          - helpdesk
+        remoteJWKS:
+          uri: ${keycloak_url}/realms/company/protocol/openid-connect/certs
+        claimToHeaders:
+          - claim: azp
+            header: x-client-id

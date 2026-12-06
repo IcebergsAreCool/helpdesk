@@ -1,0 +1,41 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "packageRules": [
+    {
+      "description": "The Quarkus platform's BOMs are released and tested together (Chapter 24).",
+      "matchPackageNames": ["/^io\\.quarkus\\.platform:/"],
+      "groupName": "Quarkus platform"
+    },
+    {
+      "description": "The company's approved base image, named by its Java release and pinned by digest (Chapter 22).",
+      "matchDepNames": ["registry.example.com/base/java-25-runtime"],
+      "pinDigests": true
+    },
+    {
+      "description": "The helpdesk's own image moves with each release, not with Renovate (Chapter 22).",
+      "matchPackageNames": ["registry.example.com/helpdesk/helpdesk"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The base image of the backend's image",
+      "managerFilePatterns": ["/(^|/)code/backend/app/src/main/resources/application\\.properties$/"],
+      "matchStrings": [
+        "quarkus\\.jib\\.base-jvm-image=(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(@(?<currentDigest>sha256:[a-f0-9]+))?"
+      ],
+      "datasourceTemplate": "docker",
+      "autoReplaceStringTemplate": "quarkus.jib.base-jvm-image={{depName}}:{{newValue}}{{#if newDigest}}@{{newDigest}}{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "The versions of the services in Docker Compose",
+      "managerFilePatterns": ["/(^|/)code/deploy/compose/\\.env$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[A-Z_]+=(?<currentValue>\\S+)"
+      ]
+    }
+  ]
+}

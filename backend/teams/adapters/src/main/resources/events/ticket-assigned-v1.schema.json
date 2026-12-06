@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helpdesk.example.com/events/ticket-assigned-v1",
+  "title": "TicketAssigned, version 1",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "version",
+    "occurredAt",
+    "ticketId",
+    "teamId",
+    "agentId"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "TicketAssigned"
+    },
+    "version": {
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ticketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "teamId": {
+      "type": "string"
+    },
+    "agentId": {
+      "type": "string"
+    }
+  }
+}

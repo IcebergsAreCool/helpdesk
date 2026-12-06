@@ -50,9 +50,21 @@ class GetTicketTest {
         var lead = getTicket.get(ticket.number().value(), aTeamLead("lead-1").inTeam("database").build());
 
         assertThat(((Found) agent).ticket().actions()).containsExactlyInAnyOrder(
-                TicketAction.COMMENT, TicketAction.ATTACH, TicketAction.WAIT_FOR_CUSTOMER, TicketAction.RESOLVE);
+                TicketAction.COMMENT, TicketAction.COMMENT_INTERNALLY, TicketAction.ATTACH,
+                TicketAction.WAIT_FOR_CUSTOMER, TicketAction.RESOLVE, TicketAction.FIND_SIMILAR);
         assertThat(((Found) lead).ticket().actions()).containsExactlyInAnyOrder(
-                TicketAction.COMMENT, TicketAction.ATTACH, TicketAction.REASSIGN);
+                TicketAction.COMMENT, TicketAction.COMMENT_INTERNALLY, TicketAction.ATTACH,
+                TicketAction.REASSIGN, TicketAction.FIND_SIMILAR);
+    }
+
+    @Test
+    void a_contact_may_comment_but_not_internally_nor_look_for_similar_tickets() {
+        var ticket = tickets.store(aTicket().of("acme").assignedTo("network", "agent-0815").build());
+
+        var outcome = getTicket.get(ticket.number().value(), aContact("contact-1", "acme").build());
+
+        assertThat(((Found) outcome).ticket().actions()).containsExactlyInAnyOrder(
+                TicketAction.COMMENT, TicketAction.ATTACH);
     }
 
     @Test

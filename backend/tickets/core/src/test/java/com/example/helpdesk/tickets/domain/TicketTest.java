@@ -228,7 +228,7 @@ class TicketTest {
 
             ticket.close(clock.instant());
 
-            assertThat(ticket.state()).isEqualTo(new Closed(clock.instant()));
+            assertThat(ticket.state()).isEqualTo(new Closed(clock.instant(), "Restarted the router."));
             assertThat(ticket.pullEvents()).containsExactly(new TicketClosed(ticket.id(), clock.instant()));
         }
 

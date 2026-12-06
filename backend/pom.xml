@@ -108,6 +108,12 @@
             </dependency>
             <dependency>
                 <groupId>com.example.helpdesk</groupId>
+                <artifactId>teams-core</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>com.example.helpdesk</groupId>
                 <artifactId>tickets-adapters</artifactId>
                 <version>${project.version}</version>
             </dependency>

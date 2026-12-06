@@ -1,0 +1,427 @@
+# The helpdesk's pipeline (Chapter 22): it builds and tests every change, and
+# hands each commit to the main branch to GitOps as a release.
+#
+# Actions are referred to by the hash of their commit, with the version as a
+# comment, because a tag can be moved; Renovate updates both (Chapter 24).
+# The command-line tools are pinned to a version, and their downloads are
+# checked against the checksums of that version.
+#
+# The steps that need the company's systems run only where the repository
+# says they are reachable:
+#   vars.HELPDESK_COMPANY_SYSTEMS == 'true'   Terraform modules, plans, and policies
+#   vars.HELPDESK_RELEASE == 'true'           the release job
+name: helpdesk
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "code/**"
+      - ".github/workflows/helpdesk.yml"
+  pull_request:
+    paths:
+      - "code/**"
+      - ".github/workflows/helpdesk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helpdesk-${{ github.ref }}
+  # A newer push to a pull request makes the older run useless; on main,
+  # every commit is a version and runs to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JAVA_VERSION: "25"
+  NODE_VERSION: "24"
+  OASDIFF_VERSION: "1.42.0"
+  OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+  KUBECONFORM_VERSION: "0.8.0"
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  CONFTEST_VERSION: "0.71.1"
+  CONFTEST_SHA256: c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985
+  # The version of the company's clusters, for checking the chart's manifests.
+  KUBERNETES_VERSION: "1.34.0"
+  # Images that are built only to be tested here use a public base image,
+  # because the company's registry is not reachable from every runner. They
+  # never leave the runner; the release builds on the approved base image.
+  TEST_BASE_IMAGE: eclipse-temurin:25-jre
+  TEST_IMAGE: registry.example.com/helpdesk/helpdesk:local
+  # The public original of the image the chart's smoke test uses
+  SMOKE_TEST_IMAGE: curlimages/curl:8.23.0
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # Core, adapter, contract, and architecture tests; Dev Services start
+      # PostgreSQL, Kafka, Keycloak, and the storage in containers.
+      - name: Build and test
+        working-directory: code/backend
+        run: ./mvnw -B --no-transfer-progress verify
+
+  api-contract:
+    name: API contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tags of earlier releases
+      - name: Install oasdiff
+        run: |
+          curl -fsSLo oasdiff.tar.gz \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  oasdiff.tar.gz" | sha256sum --check
+          sudo tar -xzf oasdiff.tar.gz -C /usr/local/bin oasdiff
+          rm oasdiff.tar.gz
+      - name: Compare the partner API with the last release
+        run: code/api/check-breaking-changes.sh
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: code/frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: code/frontend/package-lock.json
+      - run: npm ci
+      - name: Check that the API types are current
+        run: npm run generate-api && git diff --exit-code src/api
+      - run: npm run lint
+      - run: npm test -- --run
+      - run: npm run build
+
+  infrastructure:
+    name: Infrastructure
+    runs-on: ubuntu-24.04
+    env:
+      COMPANY_SYSTEMS: ${{ vars.HELPDESK_COMPANY_SYSTEMS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Check the format of the Terraform code
+        run: terraform fmt -check -recursive -diff code/deploy/terraform
+      - name: Validate each configuration
+        run: |
+          for dir in code/deploy/terraform/*/; do
+            compgen -G "${dir}*.tf" > /dev/null || continue # environments/ holds only variables
+            if grep -q 'git::https://git.example.com' "${dir}"*.tf && [[ "${COMPANY_SYSTEMS}" != true ]]; then
+              echo "::notice::Not validating ${dir}: its modules come from the company's git server"
+              continue
+            fi
+            echo "Validating ${dir}"
+            terraform -chdir="${dir}" init -backend=false -input=false > /dev/null
+            terraform -chdir="${dir}" validate
+          done
+      - name: Install Conftest
+        if: vars.HELPDESK_COMPANY_SYSTEMS == 'true'
+        run: |
+          curl -fsSLo conftest.tar.gz \
+            "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          echo "${CONFTEST_SHA256}  conftest.tar.gz" | sha256sum --check
+          sudo tar -xzf conftest.tar.gz -C /usr/local/bin conftest
+          rm conftest.tar.gz
+      # Read-only credentials: the pipeline shows what would change, and each
+      # providing department's pipeline applies it after the merge.
+      - name: Plan each environment and check the plans against the company's rules
+        if: vars.HELPDESK_COMPANY_SYSTEMS == 'true'
+        env:
+          # The state of each configuration, as the departments keep it
+          TF_STATE_URL: ${{ vars.TERRAFORM_STATE_URL }}
+          TF_HTTP_USERNAME: ${{ secrets.TERRAFORM_READ_USER }}
+          TF_HTTP_PASSWORD: ${{ secrets.TERRAFORM_READ_PASSWORD }}
+          # The company's modules, and the providers' read-only access
+          TF_TOKEN_git_example_com: ${{ secrets.TERRAFORM_MODULES_TOKEN }}
+          KEYCLOAK_URL: ${{ vars.TERRAFORM_KEYCLOAK_URL }}
+          KEYCLOAK_CLIENT_ID: ${{ vars.TERRAFORM_KEYCLOAK_CLIENT_ID }}
+          KEYCLOAK_CLIENT_SECRET: ${{ secrets.TERRAFORM_KEYCLOAK_SECRET }}
+          GRAFANA_URL: ${{ vars.TERRAFORM_GRAFANA_URL }}
+          GRAFANA_AUTH: ${{ secrets.TERRAFORM_GRAFANA_TOKEN }}
+        run: |
+          conftest pull --policy policies git::https://git.example.com/platform/policies.git//terraform
+          mkdir -p plans
+          for env in test prod; do
+            for dir in code/deploy/terraform/*/; do
+              compgen -G "${dir}*.tf" > /dev/null || continue
+              name="$(basename "${dir}")-${env}"
+              echo "Planning ${name}"
+              terraform -chdir="${dir}" init -input=false -reconfigure \
+                -backend-config="address=${TF_STATE_URL}/helpdesk-${name}" > /dev/null
+              terraform -chdir="${dir}" plan -input=false -lock=false \
+                -var-file="${PWD}/code/deploy/terraform/environments/${env}.tfvars" \
+                -out="${PWD}/plans/${name}.tfplan"
+              terraform -chdir="${dir}" show -json "${PWD}/plans/${name}.tfplan" > "plans/${name}.json"
+            done
+          done
+          conftest test --policy policies plans/*.json
+      - name: Keep the plans for the review
+        if: vars.HELPDESK_COMPANY_SYSTEMS == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terraform-plans
+          path: plans/*.json
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Install kubeconform
+        run: |
+          curl -fsSLo kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum --check
+          sudo tar -xzf kubeconform.tar.gz -C /usr/local/bin kubeconform
+          rm kubeconform.tar.gz
+      # The chart as each environment renders it, checked against the
+      # Kubernetes API and the external secrets' resource definition.
+      - name: Lint the chart and check its manifests
+        working-directory: code/deploy/helm
+        run: |
+          for env in test prod; do
+            helm lint helpdesk --strict -f "helpdesk/values-${env}.yaml"
+            helm template helpdesk helpdesk -f "helpdesk/values-${env}.yaml" |
+              kubeconform -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" \
+                -schema-location default \
+                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
+
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the migrations of the last release
+      - name: Run the new migrations on the schema of the last release
+        run: code/backend/scripts/check-migrations.sh
+
+  end-to-end:
+    name: End to end
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: code/frontend/package-lock.json
+      - name: Build the backend's image
+        working-directory: code/backend
+        run: |
+          ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
+            -Dquarkus.container-image.build=true \
+            -Dquarkus.container-image.tag=local \
+            -Dquarkus.jib.base-jvm-image="${TEST_BASE_IMAGE}"
+      - name: Build the frontend
+        working-directory: code/frontend
+        run: npm ci && npm run build
+      - name: Start the whole system
+        working-directory: code/deploy/compose
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Wait until the backend answers
+        run: |
+          # The gateway answers 502 until the backend is ready; then the API
+          # sends a browser without a session to the login.
+          deadline=$((SECONDS + 180))
+          until [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/me)" == 302 ]]; do
+            (( SECONDS < deadline )) || { echo "::error::The backend did not start"; exit 1; }
+            sleep 2
+          done
+      - name: Install the browser
+        working-directory: code/frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run the end-to-end tests
+        working-directory: code/frontend
+        run: npm run e2e
+      # The chart's smoke test, with the realm's partner client and a ticket
+      # that the end-to-end tests opened for its organization (Chapter 23)
+      - name: Run the smoke test
+        working-directory: code/deploy/compose
+        run: |
+          known="$(docker compose exec -T postgres psql -U postgres -d helpdesk -Atc \
+            "select number from tickets.tickets where customer_id = 'acme' order by number limit 1")"
+          docker run --rm --network helpdesk_default \
+            -v "${GITHUB_WORKSPACE}/code/deploy/helm/helpdesk/files:/smoke-test:ro" \
+            -e HELPDESK_URL=http://gateway:8080 \
+            -e TOKEN_URL=http://keycloak:8080/realms/company/protocol/openid-connect/token \
+            -e CLIENT_ID=partner-acme-monitoring -e CLIENT_SECRET=partner-secret \
+            -e KNOWN_TICKET="${known}" -e OPEN_TICKET=true \
+            "${SMOKE_TEST_IMAGE}" /bin/sh /smoke-test/smoke-test.sh
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: code/frontend/playwright-report
+      - name: Show the backend's log
+        if: failure()
+        working-directory: code/deploy/compose
+        run: docker compose logs helpdesk
+
+  security:
+    name: Security
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # The Maven and npm dependencies, as the build files and the lock file name them.
+      - name: Scan the dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: code
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Build the backend's image
+        working-directory: code/backend
+        run: |
+          ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
+            -Dquarkus.container-image.build=true \
+            -Dquarkus.container-image.tag=local \
+            -Dquarkus.jib.base-jvm-image="${TEST_BASE_IMAGE}"
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.TEST_IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+        env:
+          # The database was downloaded for the first scan.
+          TRIVY_SKIP_DB_UPDATE: true
+          TRIVY_SKIP_JAVA_DB_UPDATE: true
+
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main' && vars.HELPDESK_RELEASE == 'true'
+    needs: [backend, api-contract, frontend, infrastructure, migrations, end-to-end, security]
+    runs-on: ubuntu-24.04
+    # One release at a time, in the order of the commits.
+    concurrency:
+      group: helpdesk-release
+      cancel-in-progress: false
+    permissions:
+      contents: write # commits the new version for the test environment
+      id-token: write # signs the image without a long-lived key
+    env:
+      REGISTRY: registry.example.com
+      IMAGE: registry.example.com/helpdesk/helpdesk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # git describe needs the tags
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: code/frontend/package-lock.json
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Such as 1.9.0-42-g3f9a2c1: the last release tag, the commits since, and the commit.
+      - name: Work out the version
+        run: echo "VERSION=$(git describe --tags --match 'v*' | sed 's/^v//')" >> "${GITHUB_ENV}"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USER }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Build and push the image
+        working-directory: code/backend
+        run: |
+          ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
+            -Dquarkus.application.version="${VERSION}" \
+            -Dquarkus.container-image.build=true \
+            -Dquarkus.container-image.push=true \
+            -Dquarkus.container-image.tag="${VERSION}"
+          echo "DIGEST=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{.Manifest.Digest}}')" >> "${GITHUB_ENV}"
+
+      - name: Create the bill of materials
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ env.DIGEST }}
+          format: cyclonedx
+          output: helpdesk.cdx.json
+      # The signature and the bill of materials are stored in the registry,
+      # next to the image; the cluster admits only signed images (Chapter 23).
+      - name: Sign the image and attach the bill of materials
+        run: |
+          cosign sign --yes "${IMAGE}@${DIGEST}"
+          cosign attest --yes --type cyclonedx --predicate helpdesk.cdx.json "${IMAGE}@${DIGEST}"
+
+      - name: Register the event schemas
+        env:
+          SCHEMA_REGISTRY_URL: ${{ vars.SCHEMA_REGISTRY_URL }}
+          SCHEMA_REGISTRY_TOKEN: ${{ secrets.SCHEMA_REGISTRY_TOKEN }}
+        run: code/deploy/schemas/register-schemas.sh
+
+      - name: Build the frontend
+        working-directory: code/frontend
+        env:
+          VITE_APP_VERSION: ${{ env.VERSION }}
+        run: npm ci && npm run build
+      # The hashed files may arrive early: no index.html names them yet.
+      - name: Upload the frontend's files
+        env: &test-bucket
+          STATIC_BUCKET: ${{ vars.TEST_STATIC_BUCKET }}
+          S3_ENDPOINT: ${{ vars.TEST_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.TEST_STATIC_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TEST_STATIC_SECRET_KEY }}
+        run: code/frontend/scripts/upload.sh --assets-only
+
+      # The release does not deploy: it writes the version into the test
+      # environment's configuration, and Argo CD rolls it out (Chapter 23).
+      - name: Hand the version to the test environment
+        run: |
+          sed -i "s/^  tag: .*/  tag: ${VERSION}/" code/deploy/helm/helpdesk/values-test.yaml
+          git config user.name "helpdesk pipeline"
+          git config user.email "helpdesk-pipeline@users.noreply.github.com"
+          git commit -am "Release ${VERSION} to the test environment"
+          git pull --rebase --quiet origin main # in case a change was merged meanwhile
+          git push origin HEAD:main
+          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "${GITHUB_ENV}"
+      - name: Wait until Argo CD reports the new version healthy
+        env:
+          ARGOCD_SERVER: ${{ vars.ARGOCD_SERVER }}
+          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+        run: |
+          deadline=$((SECONDS + 900))
+          until curl -fsS -H "Authorization: Bearer ${ARGOCD_TOKEN}" \
+              "${ARGOCD_SERVER}/api/v1/applications/helpdesk-test" |
+            jq -e --arg commit "${RELEASE_COMMIT}" \
+              '.status.sync.revision == $commit and .status.sync.status == "Synced" and .status.health.status == "Healthy"' > /dev/null
+          do
+            (( SECONDS < deadline )) || { echo "::error::Argo CD did not report ${VERSION} healthy"; exit 1; }
+            sleep 10
+          done
+      # Only now do browsers load the new frontend, against the new backend.
+      - name: Upload the frontend's index.html
+        env: *test-bucket
+        run: code/frontend/scripts/upload.sh --index-only

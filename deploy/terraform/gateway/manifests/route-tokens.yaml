@@ -1,0 +1,18 @@
+# The partner API and the MCP server, which are called with access tokens.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: helpdesk-tokens
+spec:
+  parentRefs:
+    - name: company-edge
+  hostnames:
+    - ${host}
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /partner }
+        - path: { type: PathPrefix, value: /mcp }
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: helpdesk-${environment}-cluster

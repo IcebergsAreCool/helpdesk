@@ -1,0 +1,6 @@
+apiVersion: v2
+name: helpdesk
+description: The helpdesk application and its Grafana Alloy, in one namespace per environment
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

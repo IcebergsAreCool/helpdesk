@@ -1,0 +1,60 @@
+# Rate limits per calling client: one for each partner system, a stricter
+# one for AI assistants, and a generous one for everyone else.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: helpdesk-tokens-rate-limits
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: helpdesk-tokens
+  rateLimit:
+    type: Global
+    global:
+      rules:
+%{ for partner, limit in rate_limits.partners ~}
+        - clientSelectors:
+            - headers:
+                - name: x-client-id
+                  value: partner-${partner}
+          limit:
+            requests: ${limit}
+            unit: Minute
+%{ endfor ~}
+        - clientSelectors:
+            - headers:
+                - name: x-client-id
+                  type: RegularExpression
+                  value: "assistant-.*"
+          limit:
+            requests: ${rate_limits.assistants}
+            unit: Minute
+        - clientSelectors:
+            - headers:
+                - name: x-client-id
+                  type: Distinct
+          limit:
+            requests: ${rate_limits.people}
+            unit: Minute
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: helpdesk-rate-limits
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: helpdesk
+  rateLimit:
+    type: Global
+    global:
+      rules:
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: ${rate_limits.people}
+            unit: Minute

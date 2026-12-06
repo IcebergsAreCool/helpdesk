@@ -1,0 +1,126 @@
+# The helpdesk
+
+The sample application of Part II of
+[Modern Business Applications in Java](../docs/modern-business-applications-java/index.md):
+a helpdesk for a company's support departments, built as a modular monolith
+with Java 25 and Quarkus, a React frontend, and the configuration for the
+company's shared services. Each chapter of Part II starts with a table of
+the files it builds; this file says how to run them.
+
+## The layout
+
+```text
+code/
+├── adr/          architecture decision records
+├── api/          helpdesk-api.yaml, the OpenAPI contract, and the check for breaking changes
+├── backend/      Maven project: shared kernel, platform, four business modules, the app
+├── frontend/     React and TypeScript, built with Vite; Vitest and Playwright tests
+└── deploy/
+    ├── compose/    the whole system on one machine
+    ├── helm/       the chart, with values for the test and production environments
+    ├── argocd/     the Argo CD applications
+    ├── runbooks/   one runbook per alert and log-monitoring rule
+    ├── schemas/    the registration of the event schemas
+    └── terraform/  Keycloak, Kafka, storage, gateway, Grafana, and log monitoring
+```
+
+The pipeline is [`.github/workflows/helpdesk.yml`](../.github/workflows/helpdesk.yml)
+at the repository root ([Chapter 22](../docs/modern-business-applications-java/chapters/22-build-and-ship.md)).
+
+## What you need
+
+| Tool | For |
+| --- | --- |
+| Java 25 | The backend. The Maven wrapper brings Maven itself. |
+| Docker, or another container runtime | Dev Services in development and tests, and Docker Compose |
+| Node.js 24 | The frontend |
+| Ollama, with `qwen3:8b` and `mxbai-embed-large` | Optional: the AI features. Without it, tickets have no suggestions, and everything else works. |
+
+## The backend
+
+```console
+$ cd backend
+$ ./mvnw verify                     # every test: core, adapters, contracts, architecture
+$ ./mvnw quarkus:dev -pl app        # dev mode on http://localhost:8080
+```
+
+In dev mode, Dev Services start PostgreSQL with pgvector, Kafka, Keycloak
+with the realm from `app/src/test/resources/helpdesk-realm.json`, and the S3
+storage in containers ([Chapter 11](../docs/modern-business-applications-java/chapters/11-project-setup.md)).
+The Dev UI is at http://localhost:8080/q/dev-ui.
+
+`scripts/check-migrations.sh` runs the migrations of the last release
+against a fresh PostgreSQL, loads the release's sample data from
+`scripts/sample-data/`, and then runs the current migrations over it, as
+the pipeline does ([Chapter 20](../docs/modern-business-applications-java/chapters/20-testing.md)).
+
+The evaluation of the triage model needs a real model, so `verify` leaves
+it out. With Ollama running, this measures `qwen3:8b` with the cases in
+`tickets/adapters/src/evaluation/` and writes a report to
+`app/target/evaluation/`:
+
+```console
+$ AI_GATEWAY_URL=http://localhost:11434 TRIAGE_MODEL=qwen3:8b \
+      ./mvnw verify -Pevaluation -pl app -am
+```
+
+## The frontend
+
+```console
+$ cd frontend
+$ npm ci
+$ npm run dev                       # http://localhost:5173, with the backend in dev mode
+$ npm test                          # component tests with Vitest
+$ npm run generate-api              # after a change to api/helpdesk-api.yaml
+```
+
+Vite's development server forwards the API and the login to the backend on
+port 8080 ([Chapter 18](../docs/modern-business-applications-java/chapters/18-react-frontend.md)).
+
+## The whole system
+
+Docker Compose runs the backend as a container image, behind a small nginx
+that stands in for the company's API gateway, with Keycloak, Kafka,
+PostgreSQL, LocalStack for the storage, and Grafana's all-in-one image:
+
+```console
+$ cd backend && ./mvnw package -pl app -am -DskipTests \
+      -Dquarkus.container-image.build=true -Dquarkus.container-image.tag=local \
+      -Dquarkus.jib.base-jvm-image=eclipse-temurin:25-jre
+$ cd ../frontend && npm ci && npm run build
+$ cd ../deploy/compose && docker compose up -d --wait
+```
+
+The base image is replaced because the company's approved one,
+`registry.example.com/base/java-25-runtime`, exists only inside the
+company. Then open http://localhost:8080 and log in as one of these users;
+each user's password is the user name:
+
+| User | Role |
+| --- | --- |
+| `contact-acme` | A customer contact of ACME |
+| `contact-globex` | A customer contact of Globex |
+| `agent-0815` | A support agent |
+| `lead-network` | A team lead |
+| `auditor` | An auditor, who reads every ticket and the audit trail |
+| `admin` | An administrator of contracts and teams |
+
+Grafana runs on http://localhost:3000, and Keycloak's console on
+http://localhost:8180 (`admin`, `admin`). The end-to-end tests run against
+this system, and create the teams and the customer they need:
+
+```console
+$ cd frontend
+$ npx playwright install chromium
+$ npm run e2e
+```
+
+## The company's systems
+
+Everything that names `example.com` stands for a service that another
+department runs: the container registry, Keycloak, Kafka and its schema
+registry, the storage, the API gateway, the AI gateway, Grafana, log
+monitoring, and Argo CD. The Terraform code, the Helm values, the Argo CD
+applications, and the release job describe the helpdesk's share of them.
+They are validated in the pipeline, and the steps that need the real
+services run only where the repository variables say they are reachable.

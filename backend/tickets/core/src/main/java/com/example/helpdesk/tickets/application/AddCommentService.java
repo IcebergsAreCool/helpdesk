@@ -27,6 +27,8 @@ import java.util.List;
 
 public final class AddCommentService implements AddComment {
 
+    private static final int ATTEMPTS = 3;
+
     private final Tickets tickets;
     private final TicketEvents events;
     private final TicketAccess access;
@@ -52,8 +54,10 @@ public final class AddCommentService implements AddComment {
             violations.add(new Violation("internal", "comment.internal-by-customer",
                     "A customer's comment is never internal."));
         }
+        // A comment does not depend on the version the user saw: when the ticket
+        // changes in between, for example by its assignment, it is added again.
         try {
-            return unitOfWork.inTransaction(() -> {
+            return unitOfWork.inTransactionRetrying(ATTEMPTS, () -> {
                 var found = tickets.byNumber(command.number())
                         .filter(ticket -> access.maySee(actor, ticket));
                 if (found.isEmpty()) {

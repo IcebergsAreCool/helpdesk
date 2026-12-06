@@ -5,12 +5,17 @@ import com.example.helpdesk.kernel.InvalidValue;
 import com.example.helpdesk.kernel.UnitOfWork;
 import com.example.helpdesk.tickets.application.GetTicketOutcome.Found;
 import com.example.helpdesk.tickets.application.GetTicketOutcome.NotFound;
+import com.example.helpdesk.tickets.domain.Assigned;
+import com.example.helpdesk.tickets.domain.Closed;
+import com.example.helpdesk.tickets.domain.New;
 import com.example.helpdesk.tickets.domain.Resolved;
 import com.example.helpdesk.tickets.domain.Ticket;
 import com.example.helpdesk.tickets.domain.TicketNumber;
 import com.example.helpdesk.tickets.domain.TicketStatus;
 import com.example.helpdesk.tickets.domain.TriageSuggestion;
+import com.example.helpdesk.tickets.domain.WaitingForCustomer;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Optional;
 
 public final class GetTicketService implements GetTicket {
@@ -59,8 +64,12 @@ public final class GetTicketService implements GetTicket {
         var internal = access.seesInternalComments(actor);
         var suggestion = internal ? suggestions.byTicket(ticket.id()) : Optional.<TriageSuggestion>empty();
         var toReview = suggestion.filter(s -> !s.isReviewed()).isPresent();
-        var solution = ticket.state() instanceof Resolved(var _, String text) ? Optional.of(text) : Optional.<String>empty();
-        return new TicketView(ticket.number(), ticket.title().value(), ticket.description().value(),
+        var solution = switch (ticket.state()) {
+            case Resolved(Instant _, String text) -> Optional.of(text);
+            case Closed(Instant _, String text) -> Optional.of(text);
+            case New _, Assigned _, WaitingForCustomer _ -> Optional.<String>empty();
+        };
+        return new TicketView(ticket.id(), ticket.number(), ticket.title().value(), ticket.description().value(),
                 ticket.category(), ticket.priority(), TicketStatus.of(ticket.state()), solution,
                 ticket.customer(), ticket.reporter(), ticket.team(), ticket.agent(), ticket.createdAt(),
                 ticket.comments().stream().filter(comment -> internal || !comment.internal()).toList(),

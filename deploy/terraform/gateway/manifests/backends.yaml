@@ -1,0 +1,21 @@
+# Where the gateway sends requests: the platform's ingress for the cluster,
+# reached with mutual TLS, and the bucket with the frontend's files.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: helpdesk-${environment}-cluster
+spec:
+  endpoints:
+    - fqdn:
+        hostname: ingress-${environment}.platform.example.com
+        port: 443
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: helpdesk-static
+spec:
+  endpoints:
+    - fqdn:
+        hostname: helpdesk-static.${s3_host}
+        port: 443

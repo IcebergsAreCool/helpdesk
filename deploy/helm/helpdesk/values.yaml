@@ -1,0 +1,38 @@
+# Defaults for every environment. Each environment overrides what differs in
+# its own values file, such as values-prod.yaml (Chapter 23).
+replicas: 2
+
+image:
+  repository: registry.example.com/helpdesk/helpdesk
+  # Set per environment; the pipeline changes it for every release (Chapter 22).
+  tag: ""
+
+host: helpdesk.example.com
+
+ingress:
+  # The platform team's ingress, which accepts traffic only from the API gateway
+  className: platform
+  namespace: platform-ingress
+
+resources:
+  cpu: 500m
+  memory: 768Mi
+
+# Environment variables that application.properties refers to, such as HELPDESK_DB_URL
+config: {}
+
+secrets:
+  store: company-vault
+  path: ""
+
+alloy:
+  image: registry.example.com/mirror/grafana/alloy:v1.22.0
+  secretsPath: ""
+
+smokeTest:
+  enabled: true
+  image: registry.example.com/mirror/curlimages/curl:8.23.0
+  # A ticket of the test organization, which the smoke test reads in every environment
+  knownTicket: ""
+  # Whether the smoke test opens a ticket and waits for its assignment: not in production
+  openTicket: false
