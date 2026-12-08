@@ -7,20 +7,27 @@ import com.example.helpdesk.tickets.domain.Description;
 import com.example.helpdesk.tickets.domain.TicketNumber;
 import com.example.helpdesk.tickets.domain.TicketTitle;
 import dev.langchain4j.model.embedding.EmbeddingModel;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.hibernate.orm.PersistenceUnit;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.faulttolerance.Fallback;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.jboss.logging.Logger;
 
 /**
  * Embeddings of solved tickets in pgvector, in the module's own schema. The
  * model is always called outside a transaction; only the short write or
- * read runs in one.
+ * read runs in one. A model that gives no answer is never an error: the
+ * embedding stays missing for {@link MissingEmbeddings}, and the search finds
+ * nothing (Chapter 19).
  */
 @ApplicationScoped
 class PgVectorSimilarTickets implements SimilarTickets {
@@ -30,12 +37,15 @@ class PgVectorSimilarTickets implements SimilarTickets {
     private final EmbeddingModel embeddings;
     private final EntityManager entityManager;
     private final String model;
+    private final MeterRegistry registry;
 
     PgVectorSimilarTickets(EmbeddingModel embeddings, @PersistenceUnit("tickets") EntityManager entityManager,
-                           @ConfigProperty(name = "quarkus.langchain4j.openai.embedding-model.model-name") String model) {
+                           @ConfigProperty(name = "quarkus.langchain4j.openai.embedding-model.model-name") String model,
+                           MeterRegistry registry) {
         this.embeddings = embeddings;
         this.entityManager = entityManager;
         this.model = model;
+        this.registry = registry;
     }
 
     /** The name of the model whose embeddings the search uses. */
@@ -44,8 +54,14 @@ class PgVectorSimilarTickets implements SimilarTickets {
     }
 
     @Override
-    public void remember(SolvedTicket ticket) {
-        var vector = embed(ticket.title().value() + "\n" + ticket.description().value() + "\n" + ticket.solution());
+    public boolean remember(SolvedTicket ticket) {
+        String vector;
+        try {
+            vector = embed(ticket.title().value() + "\n" + ticket.description().value() + "\n" + ticket.solution());
+        } catch (RuntimeException e) {
+            modelFailed("embeddings", e);
+            return false;
+        }
         // an insert that replaces an earlier row for the same ticket: idempotent by nature
         QuarkusTransaction.requiringNew().run(() -> entityManager.createNativeQuery("""
                         insert into ticket_embeddings (ticket_id, model, embedding)
@@ -56,9 +72,12 @@ class PgVectorSimilarTickets implements SimilarTickets {
                 .setParameter(2, model)
                 .setParameter(3, vector)
                 .executeUpdate());
+        return true;
     }
 
     @Override
+    @Timeout(value = 5, unit = ChronoUnit.SECONDS)
+    @Fallback(fallbackMethod = "noneFound", skipOn = PersistenceException.class)   // the database's failures stay errors
     @SuppressWarnings("unchecked")
     public List<SimilarTicket> similarTo(TicketTitle title, Description description, int limit) {
         var vector = embed(title.value() + "\n" + description.value());
@@ -77,6 +96,12 @@ class PgVectorSimilarTickets implements SimilarTickets {
         return rows.stream()
                 .map(row -> new SimilarTicket(new TicketNumber((String) row[0]), (String) row[1], (String) row[2]))
                 .toList();
+    }
+
+    /** An agent waits for the search: a slow or failing model means no similar tickets, not an error. */
+    List<SimilarTicket> noneFound(TicketTitle title, Description description, int limit, Throwable failure) {
+        modelFailed("similar-tickets", failure);
+        return List.of();
     }
 
     @Override
@@ -106,20 +131,21 @@ class PgVectorSimilarTickets implements SimilarTickets {
     }
 
     private String embed(String text) {
-        try {
-            var vector = embeddings.embed(text).content().vector();
-            var builder = new StringBuilder("[");
-            for (var i = 0; i < vector.length; i++) {
-                if (i > 0) {
-                    builder.append(',');
-                }
-                builder.append(vector[i]);
+        var vector = embeddings.embed(text).content().vector();
+        var builder = new StringBuilder("[");
+        for (var i = 0; i < vector.length; i++) {
+            if (i > 0) {
+                builder.append(',');
             }
-            return builder.append(']').toString();
-        } catch (RuntimeException e) {
-            ErrorCodes.warn(LOG, ErrorCodes.MODEL_FAILED, null, "The embedding model gave no answer: %s",
-                    e.getClass().getSimpleName());
-            throw e;
+            builder.append(vector[i]);
         }
+        return builder.append(']').toString();
+    }
+
+    private void modelFailed(String feature, Throwable failure) {
+        // never the text: it contains the customer's words
+        ErrorCodes.warn(LOG, ErrorCodes.MODEL_FAILED, null, "The embedding model gave no answer: %s",
+                failure.getClass().getSimpleName());
+        registry.counter("helpdesk.ai.failures", "feature", feature).increment();
     }
 }

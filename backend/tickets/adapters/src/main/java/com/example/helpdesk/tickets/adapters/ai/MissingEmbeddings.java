@@ -5,7 +5,6 @@ import com.example.helpdesk.platform.observability.InModule;
 import com.example.helpdesk.tickets.application.RememberSolvedTicket;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 
 /**
  * Calculates embeddings that are missing: after a model change, after a
@@ -16,7 +15,6 @@ import org.jboss.logging.Logger;
 @InModule("tickets")
 public class MissingEmbeddings {
 
-    private static final Logger LOG = Logger.getLogger(MissingEmbeddings.class);
     private static final int BATCH = 20;
 
     private final PgVectorSimilarTickets similarTickets;
@@ -32,11 +30,8 @@ public class MissingEmbeddings {
     void calculateMissing() {
         var missing = similarTickets.withoutEmbedding(BATCH);
         for (var id : missing) {
-            try {
-                rememberSolvedTicket.remember(new TicketId(id));
-            } catch (RuntimeException e) {
-                LOG.debugf("The embedding of %s stays missing until the next run", id);
-                return;   // the model is not answering; try again later
+            if (!rememberSolvedTicket.remember(new TicketId(id))) {
+                return;   // the model is not answering; the next run tries again
             }
         }
     }

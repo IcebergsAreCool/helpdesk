@@ -151,7 +151,7 @@ resource "grafana_rule_group" "helpdesk" {
     for       = "10m"
     labels    = { severity = "ticket", team = "helpdesk" }
     annotations = {
-      summary     = "More than half of the model calls failed in the last hour."
+      summary     = "More than half of the triage calls failed in the last hour."
       runbook_url = "${var.runbook_base_url}/suggestions-fail"
     }
 
@@ -162,7 +162,7 @@ resource "grafana_rule_group" "helpdesk" {
         from = 3600
         to   = 0
       }
-      model = jsonencode({ expr = "sum(increase(helpdesk_ai_failures_total{service_name=\"helpdesk\"}[1h])) / clamp_min(sum(increase(helpdesk_tickets_created_total{service_name=\"helpdesk\", outcome=\"created\"}[1h])), 1)" })
+      model = jsonencode({ expr = "sum(increase(helpdesk_ai_failures_total{service_name=\"helpdesk\", feature=\"triage\"}[1h])) / clamp_min(sum(increase(helpdesk_tickets_created_total{service_name=\"helpdesk\", outcome=\"created\"}[1h])), 1)" })
     }
 
     data {

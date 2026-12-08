@@ -18,9 +18,10 @@ public final class FakeSimilarTickets implements SimilarTickets {
     }
 
     @Override
-    public void remember(SolvedTicket ticket) {
+    public boolean remember(SolvedTicket ticket) {
         remembered.removeIf(solved -> solved.id().equals(ticket.id()));
         remembered.add(ticket);
+        return true;
     }
 
     @Override

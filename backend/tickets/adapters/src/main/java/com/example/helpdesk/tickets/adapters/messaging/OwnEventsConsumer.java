@@ -43,6 +43,7 @@ public class OwnEventsConsumer {
         if (event.is("TicketCreated", 1)) {
             suggestTriage.suggest(new TicketId(event.uuid("ticketId")), Actor.forEvent("tickets"));
         } else if (event.is("TicketResolved", 1)) {
+            // without an answer from the model, MissingEmbeddings calculates the embedding later
             rememberSolvedTicket.remember(new TicketId(event.uuid("ticketId")));
         }
     }

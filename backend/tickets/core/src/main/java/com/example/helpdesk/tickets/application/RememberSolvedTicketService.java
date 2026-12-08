@@ -29,12 +29,13 @@ public final class RememberSolvedTicketService implements RememberSolvedTicket {
     }
 
     @Override
-    public void remember(TicketId id) {
+    public boolean remember(TicketId id) {
         var solved = unitOfWork.inTransaction(() -> tickets.byId(id)
                 .flatMap(ticket -> solution(ticket)
                         .map(solution -> new SolvedTicket(ticket.id(), ticket.title(), ticket.description(), solution))));
-        // outside the transaction: the adapter calls the embedding model
-        solved.ifPresent(similarTickets::remember);
+        // outside the transaction: the adapter calls the embedding model. A ticket that is not solved has nothing
+        // to remember.
+        return solved.map(similarTickets::remember).orElse(true);
     }
 
     private static Optional<String> solution(Ticket ticket) {

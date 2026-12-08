@@ -5,6 +5,12 @@ last hour. Agents receive no triage suggestions; everything else works,
 because a failed call only means "no suggestion" (Chapter 19). This alert
 creates a ticket for the team and does not call anyone.
 
+The embedding model goes through the same gateway, and its failures are
+counted too, with the feature `similar-tickets` or `embeddings`. When it
+fails, the search for similar tickets finds nothing, and the embeddings of
+newly solved tickets are calculated later. The panel "Failed model calls
+per hour" shows the failures of each feature.
+
 ## Look first
 
 Search the logs for `errorCode="HD-AI-001"`. The message says whether the

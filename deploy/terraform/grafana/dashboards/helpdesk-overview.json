@@ -192,8 +192,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(helpdesk_ai_failures_total{service_name=\"helpdesk\"}[1h]))",
-          "legendFormat": "failures"
+          "expr": "sum by (feature) (increase(helpdesk_ai_failures_total{service_name=\"helpdesk\"}[1h]))",
+          "legendFormat": "{{feature}}"
         }
       ],
       "fieldConfig": {

@@ -15,6 +15,7 @@ import java.util.Locale;
 /**
  * Replaces the embedding model in tests. Equal texts get equal vectors, and
  * texts that share words get similar ones, which is enough to test the search.
+ * It can also fail, as the AI gateway may.
  */
 @Alternative
 @Priority(1)
@@ -23,8 +24,22 @@ public class FakeEmbeddingModel implements EmbeddingModel {
 
     public static final int DIMENSIONS = 1024;
 
+    private volatile RuntimeException failure;
+
+    /** Every call fails with this, until {@link #answer()}. */
+    public void fail(RuntimeException failure) {
+        this.failure = failure;
+    }
+
+    public void answer() {
+        this.failure = null;
+    }
+
     @Override
     public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+        if (failure != null) {
+            throw failure;
+        }
         return Response.from(segments.stream().map(segment -> vectorFor(segment.text())).toList());
     }
 

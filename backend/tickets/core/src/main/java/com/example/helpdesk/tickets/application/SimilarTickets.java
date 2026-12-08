@@ -10,10 +10,16 @@ import java.util.List;
 /** Remembers solved tickets, and finds those with a similar problem. */
 public interface SimilarTickets {
 
-    /** Stores the embedding of a solved ticket, replacing an earlier one. Calls a model; never inside a transaction. */
-    void remember(SolvedTicket ticket);
+    /**
+     * Stores the embedding of a solved ticket, replacing an earlier one. False if the model gave no answer: the
+     * embedding is then still missing. Calls a model; never inside a transaction.
+     */
+    boolean remember(SolvedTicket ticket);
 
-    /** Finds solved tickets of all organizations whose problem is similar. Calls a model; never inside a transaction. */
+    /**
+     * Finds solved tickets of all organizations whose problem is similar; none if the model gave no answer. Calls a
+     * model; never inside a transaction.
+     */
     List<SimilarTicket> similarTo(TicketTitle title, Description description, int limit);
 
     /** Deletes the embeddings of these tickets, for example after a contact was erased. */
