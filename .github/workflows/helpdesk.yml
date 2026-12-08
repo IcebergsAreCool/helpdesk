@@ -232,18 +232,10 @@ jobs:
       - name: Build the frontend
         working-directory: code/frontend
         run: npm ci && npm run build
+      # Returns when every health check passes, the backend's readiness included.
       - name: Start the whole system
         working-directory: code/deploy/compose
         run: docker compose up -d --wait --wait-timeout 300
-      - name: Wait until the backend answers
-        run: |
-          # The gateway answers 502 until the backend is ready; then the API
-          # sends a browser without a session to the login.
-          deadline=$((SECONDS + 180))
-          until [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/me)" == 302 ]]; do
-            (( SECONDS < deadline )) || { echo "::error::The backend did not start"; exit 1; }
-            sleep 2
-          done
       - name: Install the browser
         working-directory: code/frontend
         run: npx playwright install --with-deps chromium

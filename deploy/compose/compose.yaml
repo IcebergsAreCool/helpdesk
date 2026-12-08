@@ -127,6 +127,13 @@ services:
       OTEL_EXPORTER_ENDPOINT: http://lgtm:4317
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Ready when Quarkus's readiness check says so, so that "up --wait" waits
+    # for it. The image has no curl; bash asks the check itself.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /q/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      start_period: 60s
+      interval: 2s
+      retries: 60
 
   gateway:
     image: nginx:${NGINX_VERSION}
