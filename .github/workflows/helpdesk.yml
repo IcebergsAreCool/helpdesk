@@ -16,11 +16,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "code/**"
+      - "docs/modern-business-applications-java/code/**"
       - ".github/workflows/helpdesk.yml"
   pull_request:
     paths:
-      - "code/**"
+      - "docs/modern-business-applications-java/code/**"
       - ".github/workflows/helpdesk.yml"
 
 permissions:
@@ -65,7 +65,7 @@ jobs:
       # Core, adapter, contract, and architecture tests; Dev Services start
       # PostgreSQL, Kafka, Keycloak, and the storage in containers.
       - name: Build and test
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         run: ./mvnw -B --no-transfer-progress verify
 
   api-contract:
@@ -83,21 +83,21 @@ jobs:
           sudo tar -xzf oasdiff.tar.gz -C /usr/local/bin oasdiff
           rm oasdiff.tar.gz
       - name: Compare the partner API with the last release
-        run: code/api/check-breaking-changes.sh
+        run: docs/modern-business-applications-java/code/api/check-breaking-changes.sh
 
   frontend:
     name: Frontend
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: code/frontend/package-lock.json
+          cache-dependency-path: docs/modern-business-applications-java/code/frontend/package-lock.json
       - run: npm ci
       - name: Check that the API types are current
         run: npm run generate-api && git diff --exit-code src/api
@@ -116,10 +116,10 @@ jobs:
         with:
           terraform_wrapper: false
       - name: Check the format of the Terraform code
-        run: terraform fmt -check -recursive -diff code/deploy/terraform
+        run: terraform fmt -check -recursive -diff docs/modern-business-applications-java/code/deploy/terraform
       - name: Validate each configuration
         run: |
-          for dir in code/deploy/terraform/*/; do
+          for dir in docs/modern-business-applications-java/code/deploy/terraform/*/; do
             compgen -G "${dir}*.tf" > /dev/null || continue # environments/ holds only variables
             if grep -q 'git::https://git.example.com' "${dir}"*.tf && [[ "${COMPANY_SYSTEMS}" != true ]]; then
               echo "::notice::Not validating ${dir}: its modules come from the company's git server"
@@ -157,14 +157,14 @@ jobs:
           conftest pull --policy policies git::https://git.example.com/platform/policies.git//terraform
           mkdir -p plans
           for env in test prod; do
-            for dir in code/deploy/terraform/*/; do
+            for dir in docs/modern-business-applications-java/code/deploy/terraform/*/; do
               compgen -G "${dir}*.tf" > /dev/null || continue
               name="$(basename "${dir}")-${env}"
               echo "Planning ${name}"
               terraform -chdir="${dir}" init -input=false -reconfigure \
                 -backend-config="address=${TF_STATE_URL}/helpdesk-${name}" > /dev/null
               terraform -chdir="${dir}" plan -input=false -lock=false \
-                -var-file="${PWD}/code/deploy/terraform/environments/${env}.tfvars" \
+                -var-file="${PWD}/docs/modern-business-applications-java/code/deploy/terraform/environments/${env}.tfvars" \
                 -out="${PWD}/plans/${name}.tfplan"
               terraform -chdir="${dir}" show -json "${PWD}/plans/${name}.tfplan" > "plans/${name}.json"
             done
@@ -187,7 +187,7 @@ jobs:
       # The chart as each environment renders it, checked against the
       # Kubernetes API and the external secrets' resource definition.
       - name: Lint the chart and check its manifests
-        working-directory: code/deploy/helm
+        working-directory: docs/modern-business-applications-java/code/deploy/helm
         run: |
           for env in test prod; do
             helm lint helpdesk --strict -f "helpdesk/values-${env}.yaml"
@@ -205,7 +205,7 @@ jobs:
         with:
           fetch-depth: 0 # the migrations of the last release
       - name: Run the new migrations on the schema of the last release
-        run: code/backend/scripts/check-migrations.sh
+        run: docs/modern-business-applications-java/code/backend/scripts/check-migrations.sh
 
   end-to-end:
     name: End to end
@@ -221,36 +221,36 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: code/frontend/package-lock.json
+          cache-dependency-path: docs/modern-business-applications-java/code/frontend/package-lock.json
       - name: Build the backend's image
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         run: |
           ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
             -Dquarkus.container-image.build=true \
             -Dquarkus.container-image.tag=local \
             -Dquarkus.jib.base-jvm-image="${TEST_BASE_IMAGE}"
       - name: Build the frontend
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
         run: npm ci && npm run build
       # Returns when every health check passes, the backend's readiness included.
       - name: Start the whole system
-        working-directory: code/deploy/compose
+        working-directory: docs/modern-business-applications-java/code/deploy/compose
         run: docker compose up -d --wait --wait-timeout 300
       - name: Install the browser
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
         run: npx playwright install --with-deps chromium
       - name: Run the end-to-end tests
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
         run: npm run e2e
       # The chart's smoke test, with the realm's partner client and a ticket
       # that the end-to-end tests opened for its organization (Chapter 23)
       - name: Run the smoke test
-        working-directory: code/deploy/compose
+        working-directory: docs/modern-business-applications-java/code/deploy/compose
         run: |
           known="$(docker compose exec -T postgres psql -U postgres -d helpdesk -Atc \
             "select number from tickets.tickets where customer_id = 'acme' order by number limit 1")"
           docker run --rm --network helpdesk_default \
-            -v "${GITHUB_WORKSPACE}/code/deploy/helm/helpdesk/files:/smoke-test:ro" \
+            -v "${GITHUB_WORKSPACE}/docs/modern-business-applications-java/code/deploy/helm/helpdesk/files:/smoke-test:ro" \
             -e HELPDESK_URL=http://gateway:8080 \
             -e TOKEN_URL=http://keycloak:8080/realms/company/protocol/openid-connect/token \
             -e CLIENT_ID=partner-acme-monitoring -e CLIENT_SECRET=partner-secret \
@@ -261,10 +261,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
-          path: code/frontend/playwright-report
+          path: docs/modern-business-applications-java/code/frontend/playwright-report
       - name: Show the backend's log
         if: failure()
-        working-directory: code/deploy/compose
+        working-directory: docs/modern-business-applications-java/code/deploy/compose
         run: docker compose logs helpdesk
 
   security:
@@ -282,12 +282,12 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
-          scan-ref: code
+          scan-ref: docs/modern-business-applications-java/code
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Build the backend's image
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         run: |
           ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
             -Dquarkus.container-image.build=true \
@@ -333,7 +333,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: code/frontend/package-lock.json
+          cache-dependency-path: docs/modern-business-applications-java/code/frontend/package-lock.json
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # Such as 1.9.0-42-g3f9a2c1: the last release tag, the commits since, and the commit.
@@ -346,7 +346,7 @@ jobs:
           username: ${{ secrets.REGISTRY_USER }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
       - name: Build and push the image
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         run: |
           ./mvnw -B --no-transfer-progress package -pl app -am -DskipTests \
             -Dquarkus.application.version="${VERSION}" \
@@ -372,10 +372,10 @@ jobs:
         env:
           SCHEMA_REGISTRY_URL: ${{ vars.SCHEMA_REGISTRY_URL }}
           SCHEMA_REGISTRY_TOKEN: ${{ secrets.SCHEMA_REGISTRY_TOKEN }}
-        run: code/deploy/schemas/register-schemas.sh
+        run: docs/modern-business-applications-java/code/deploy/schemas/register-schemas.sh
 
       - name: Build the frontend
-        working-directory: code/frontend
+        working-directory: docs/modern-business-applications-java/code/frontend
         env:
           VITE_APP_VERSION: ${{ env.VERSION }}
         run: npm ci && npm run build
@@ -386,13 +386,13 @@ jobs:
           S3_ENDPOINT: ${{ vars.TEST_S3_ENDPOINT }}
           AWS_ACCESS_KEY_ID: ${{ secrets.TEST_STATIC_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TEST_STATIC_SECRET_KEY }}
-        run: code/frontend/scripts/upload.sh --assets-only
+        run: docs/modern-business-applications-java/code/frontend/scripts/upload.sh --assets-only
 
       # The release does not deploy: it writes the version into the test
       # environment's configuration, and Argo CD rolls it out (Chapter 23).
       - name: Hand the version to the test environment
         run: |
-          sed -i "s/^  tag: .*/  tag: ${VERSION}/" code/deploy/helm/helpdesk/values-test.yaml
+          sed -i "s/^  tag: .*/  tag: ${VERSION}/" docs/modern-business-applications-java/code/deploy/helm/helpdesk/values-test.yaml
           git config user.name "helpdesk pipeline"
           git config user.email "helpdesk-pipeline@users.noreply.github.com"
           git commit -am "Release ${VERSION} to the test environment"
@@ -416,4 +416,4 @@ jobs:
       # Only now do browsers load the new frontend, against the new backend.
       - name: Upload the frontend's index.html
         env: *test-bucket
-        run: code/frontend/scripts/upload.sh --index-only
+        run: docs/modern-business-applications-java/code/frontend/scripts/upload.sh --index-only

@@ -8,11 +8,16 @@
 # check of the next release will load it.
 #
 # Starts its own PostgreSQL with Docker Compose, prepared like production:
-# one schema and one user per module (code/deploy/compose/postgres).
+# one schema and one user per module (deploy/compose/postgres, next to the
+# backend).
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
-compose=(docker compose --project-name helpdesk-migrations -f "${root}/code/deploy/compose/compose.yaml")
+# Works from the backend's folder, wherever the repository keeps it.
+backend="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(git -C "${backend}" rev-parse --show-toplevel)"
+in_repo="$(git -C "${backend}" rev-parse --show-prefix)"
+in_repo="${in_repo%/}"
+compose=(docker compose --project-name helpdesk-migrations -f "${backend}/../deploy/compose/compose.yaml")
 flyway_image="flyway/flyway:${FLYWAY_VERSION:-11}"
 work="$(mktemp -d)"
 
@@ -32,10 +37,10 @@ modules=("tickets tickets helpdesk_tickets"
          "service-levels service_levels helpdesk_service_levels")
 
 migrate() {
-  local migrations="$1"
+  local base="$1"
   for entry in "${modules[@]}"; do
     read -r module schema user <<<"${entry}"
-    local location="${migrations}/code/backend/${module}/adapters/src/main/resources/db/${module}"
+    local location="${base}/${module}/adapters/src/main/resources/db/${module}"
     [[ -d "${location}" ]] || continue
     echo "Migrating ${module} with ${location#"${work}"/}"
     docker run --rm --network "${network}" -v "${location}:/flyway/sql:ro" "${flyway_image}" \
@@ -45,12 +50,12 @@ migrate() {
   done
 }
 
-# Invented rows in every table, from code/backend/scripts/sample-data
+# Invented rows in every table, from scripts/sample-data
 load_sample_data() {
   local base="$1"
   for entry in "${modules[@]}"; do
     read -r module _ user <<<"${entry}"
-    local file="${base}/code/backend/scripts/sample-data/${module}.sql"
+    local file="${base}/scripts/sample-data/${module}.sql"
     [[ -f "${file}" ]] || continue
     echo "Loading the sample data of ${module}"
     "${compose[@]}" exec -T -e PGPASSWORD=local postgres \
@@ -59,21 +64,23 @@ load_sample_data() {
 }
 
 release="$(git -C "${root}" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-if [[ -n "${release}" ]]; then
+if [[ -n "${release}" ]] && ! git -C "${root}" cat-file -e "${release}:${in_repo}" 2>/dev/null; then
+  echo "Release ${release} keeps the backend elsewhere: only this commit's migrations are checked."
+elif [[ -n "${release}" ]]; then
   echo "The schema and sample data of release ${release}"
   mkdir -p "${work}/release"
-  git -C "${root}" archive "${release}" code/backend | tar -x -C "${work}/release"
+  git -C "${root}" archive "${release}:${in_repo}" | tar -x -C "${work}/release"
   migrate "${work}/release"
   load_sample_data "${work}/release"
 
   echo "The migrations of this commit"
-  migrate "${root}"
+  migrate "${backend}"
 
   echo "The sample data of this commit, on a new database"
   "${compose[@]}" down --volumes >/dev/null 2>&1
   "${compose[@]}" up --detach --wait postgres
 fi
 
-migrate "${root}"
-load_sample_data "${root}"
+migrate "${backend}"
+load_sample_data "${backend}"
 echo "All migrations applied."

@@ -5,7 +5,8 @@
 # because the React app is released together with the backend.
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+# Works from the folder of the API description, wherever the repository keeps it.
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 previous_tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
 if [[ -z "${previous_tag}" ]]; then
@@ -15,10 +16,10 @@ fi
 
 previous="$(mktemp)"
 trap 'rm -f "${previous}"' EXIT
-if ! git show "${previous_tag}:code/api/helpdesk-api.yaml" > "${previous}" 2>/dev/null; then
+if ! git show "${previous_tag}:./helpdesk-api.yaml" > "${previous}" 2>/dev/null; then
   echo "Release ${previous_tag} has no API description: nothing to compare with."
   exit 0
 fi
 
-echo "Comparing code/api/helpdesk-api.yaml with release ${previous_tag}"
-oasdiff breaking "${previous}" code/api/helpdesk-api.yaml --match-path '^/partner/' --fail-on ERR
+echo "Comparing helpdesk-api.yaml with release ${previous_tag}"
+oasdiff breaking "${previous}" helpdesk-api.yaml --match-path '^/partner/' --fail-on ERR

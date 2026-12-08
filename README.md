@@ -1,7 +1,7 @@
 # The helpdesk
 
 The sample application of Part II of
-[Modern Business Applications in Java](../docs/modern-business-applications-java/index.md):
+[Modern Business Applications in Java](../index.md):
 a helpdesk for a company's support departments, built as a modular monolith
 with Java 25 and Quarkus, a React frontend, and the configuration for the
 company's shared services. Each chapter of Part II starts with a table of
@@ -24,8 +24,8 @@ code/
     └── terraform/  Keycloak, Kafka, storage, gateway, Grafana, and log monitoring
 ```
 
-The pipeline is [`.github/workflows/helpdesk.yml`](../.github/workflows/helpdesk.yml)
-at the repository root ([Chapter 22](../docs/modern-business-applications-java/chapters/22-build-and-ship.md)).
+The pipeline is [`.github/workflows/helpdesk.yml`](../../../.github/workflows/helpdesk.yml)
+at the repository root ([Chapter 22](../chapters/22-build-and-ship.md)).
 
 ## What you need
 
@@ -46,13 +46,13 @@ $ ./mvnw quarkus:dev -pl app        # dev mode on http://localhost:8080
 
 In dev mode, Dev Services start PostgreSQL with pgvector, Kafka, Keycloak
 with the realm from `app/src/test/resources/helpdesk-realm.json`, and the S3
-storage in containers ([Chapter 11](../docs/modern-business-applications-java/chapters/11-project-setup.md)).
+storage in containers ([Chapter 11](../chapters/11-project-setup.md)).
 The Dev UI is at http://localhost:8080/q/dev-ui.
 
 `scripts/check-migrations.sh` runs the migrations of the last release
 against a fresh PostgreSQL, loads the release's sample data from
 `scripts/sample-data/`, and then runs the current migrations over it, as
-the pipeline does ([Chapter 20](../docs/modern-business-applications-java/chapters/20-testing.md)).
+the pipeline does ([Chapter 20](../chapters/20-testing.md)).
 
 The evaluation of the triage model needs a real model, so `verify` leaves
 it out. With Ollama running, this measures `qwen3:8b` with the cases in
@@ -75,7 +75,7 @@ $ npm run generate-api              # after a change to api/helpdesk-api.yaml
 ```
 
 Vite's development server forwards the API and the login to the backend on
-port 8080 ([Chapter 18](../docs/modern-business-applications-java/chapters/18-react-frontend.md)).
+port 8080 ([Chapter 18](../chapters/18-react-frontend.md)).
 
 ## The whole system
 

@@ -12,17 +12,16 @@ suggestion matched. It starts at zero: the first run against the real model
 sets it.
 
 The evaluation runs against a real model, never in the normal build
-(Chapter 20):
+(Chapter 20). In the backend's folder:
 
 ```console
-$ cd code/backend
 $ AI_GATEWAY_URL=https://ai-gateway.test.example.com AI_GATEWAY_KEY=... \
       ./mvnw verify -Pevaluation -pl app -am
 ```
 
 With Ollama, set `AI_GATEWAY_URL=http://localhost:11434` and
 `TRIAGE_MODEL=qwen3:8b`. The report is written to
-`code/backend/app/target/evaluation/triage-report.json`. The run fails if a
+`app/target/evaluation/triage-report.json`. The run fails if a
 score falls more than two percentage points below the baseline. When a
 change improves the scores, copy them from the report into `baseline.json`
 in the same pull request, so that the bar only goes up.

@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://git.example.com/helpdesk/helpdesk.git
     targetRevision: main
-    path: code/deploy/helm/helpdesk
+    path: docs/modern-business-applications-java/code/deploy/helm/helpdesk
     helm:
       valueFiles:
         - values.yaml

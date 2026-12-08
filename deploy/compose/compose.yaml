@@ -1,10 +1,11 @@
-# The whole helpdesk on one machine, as a user sees it (Chapter 22):
+# The whole helpdesk on one machine, as a user sees it (Chapter 22). From the
+# code folder:
 #
-#   cd code/backend && ./mvnw package -pl app -am -DskipTests \
+#   (cd backend && ./mvnw package -pl app -am -DskipTests \
 #       -Dquarkus.container-image.build=true -Dquarkus.container-image.tag=local \
-#       -Dquarkus.jib.base-jvm-image=eclipse-temurin:25-jre
-#   cd code/frontend && npm ci && npm run build
-#   cd code/deploy/compose && docker compose up -d --wait
+#       -Dquarkus.jib.base-jvm-image=eclipse-temurin:25-jre)
+#   (cd frontend && npm ci && npm run build)
+#   (cd deploy/compose && docker compose up -d --wait)
 #
 # The public base image stands in for the company's approved one, which
 # exists only inside the company.

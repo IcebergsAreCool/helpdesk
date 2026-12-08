@@ -11,10 +11,10 @@ on:
     - cron: "30 2 * * *"
   pull_request:
     paths:
-      - "code/backend/tickets/adapters/src/main/java/com/example/helpdesk/tickets/adapters/ai/**"
-      - "code/backend/tickets/core/src/main/java/com/example/helpdesk/tickets/domain/TriageCheck.java"
-      - "code/backend/tickets/adapters/src/evaluation/**"
-      - "code/backend/app/src/main/resources/application.properties"
+      - "docs/modern-business-applications-java/code/backend/tickets/adapters/src/main/java/com/example/helpdesk/tickets/adapters/ai/**"
+      - "docs/modern-business-applications-java/code/backend/tickets/core/src/main/java/com/example/helpdesk/tickets/domain/TriageCheck.java"
+      - "docs/modern-business-applications-java/code/backend/tickets/adapters/src/evaluation/**"
+      - "docs/modern-business-applications-java/code/backend/app/src/main/resources/application.properties"
       - ".github/workflows/helpdesk-evaluation.yml"
   workflow_dispatch:
 
@@ -40,7 +40,7 @@ jobs:
       # Each case goes through the real adapter and the core's check; the run
       # fails if a field's score falls more than two points below the baseline.
       - name: Evaluate
-        working-directory: code/backend
+        working-directory: docs/modern-business-applications-java/code/backend
         env:
           AI_GATEWAY_URL: ${{ vars.HELPDESK_AI_GATEWAY_URL }}
           AI_GATEWAY_KEY: ${{ secrets.HELPDESK_AI_GATEWAY_KEY }}
@@ -50,5 +50,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: triage-evaluation
-          path: code/backend/app/target/evaluation/
+          path: docs/modern-business-applications-java/code/backend/app/target/evaluation/
           if-no-files-found: ignore
