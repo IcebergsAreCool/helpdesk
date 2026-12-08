@@ -14,6 +14,7 @@ test("a contact opens a ticket, an agent resolves it, the contact sees the solut
   await openWhenAssigned(agent, number!);
   await agent.getByLabel("Solution").fill("Restarted the VPN gateway.");
   await agent.getByRole("button", { name: "Resolve" }).click();
+  await expect(agent.getByTestId("ticket-status")).toHaveText("Resolved");
 
   await contact.reload();
   await expect(contact.getByText("Restarted the VPN gateway.")).toBeVisible();
