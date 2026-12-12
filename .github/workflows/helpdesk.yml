@@ -295,9 +295,10 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
         env:
-          # The database was downloaded for the first scan.
+          # The vulnerability database was downloaded for the first scan. The
+          # Java database, which names the JARs in the image, was not: the
+          # first scan reads the build files, not JARs.
           TRIVY_SKIP_DB_UPDATE: true
-          TRIVY_SKIP_JAVA_DB_UPDATE: true
 
   release:
     name: Release
