@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // The end-to-end tests run against the whole system, started with Docker
-// Compose in code/deploy/compose (Chapter 22). The gateway serves the
+// Compose in deploy/compose (Chapter 22). The gateway serves the
 // frontend and forwards the API to the backend under one address.
 export default defineConfig({
   testDir: "e2e",

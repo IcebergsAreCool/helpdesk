@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
  * Each case goes through the real adapter and {@link TriageCheck}, as in
  * production, so the score is what agents would see. It runs only with the
  * Maven profile {@code evaluation}, against a real model; see
- * {@code code/backend/tickets/adapters/src/evaluation/README.md}.
+ * {@code backend/tickets/adapters/src/evaluation/README.md}.
  */
 @QuarkusTest
 @TestProfile(TriageEvaluation.RealModel.class)

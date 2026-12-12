@@ -10,7 +10,7 @@ set -euo pipefail
 : "${SCHEMA_REGISTRY_URL:?Set SCHEMA_REGISTRY_URL}"
 : "${SCHEMA_REGISTRY_TOKEN:?Set SCHEMA_REGISTRY_TOKEN}"
 
-cd "$(git rev-parse --show-toplevel)/code/backend"
+cd "$(dirname "${BASH_SOURCE[0]}")/../../backend"
 
 find . -path '*/src/main/resources/events/*.schema.json' -not -path '*/target/*' | sort | while read -r file; do
   subject="helpdesk.$(basename "${file}" .schema.json)"

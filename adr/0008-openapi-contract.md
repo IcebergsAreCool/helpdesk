@@ -11,7 +11,7 @@ partner calls.
 
 ## Decision
 
-The OpenAPI description in `code/api/helpdesk-api.yaml` is committed. The
+The OpenAPI description in `api/helpdesk-api.yaml` is committed. The
 backend generates it from its endpoints, and a test fails when the
 generated description differs from the committed one, so every change to
 the API is visible in the pull request. The frontend generates its types

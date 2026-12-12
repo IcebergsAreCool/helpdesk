@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Compares the API description that Quarkus generates with the reviewed one
- * in {@code code/api/helpdesk-api.yaml} (Chapters 15 and 20).
+ * in {@code api/helpdesk-api.yaml} (Chapters 15 and 20).
  */
 @QuarkusTest
 class OpenApiContractTest {
@@ -29,7 +29,7 @@ class OpenApiContractTest {
         var committed = Files.exists(COMMITTED) ? Files.readString(COMMITTED) : "";
 
         assertThat(normalized(generated))
-                .as("The REST API changed. Review %s and copy it to code/api/helpdesk-api.yaml "
+                .as("The REST API changed. Review %s and copy it to api/helpdesk-api.yaml "
                         + "in the same pull request as the change.", GENERATED.toAbsolutePath().normalize())
                 .isEqualTo(normalized(committed));
     }

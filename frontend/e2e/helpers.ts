@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-/** The users of the development realm (code/backend/app/src/test/resources/helpdesk-realm.json). */
+/** The users of the development realm (backend/app/src/test/resources/helpdesk-realm.json). */
 export const USERS = ["contact-acme", "agent-0815", "lead-network", "admin"] as const;
 export type User = (typeof USERS)[number];
 
