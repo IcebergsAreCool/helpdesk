@@ -77,6 +77,73 @@ $ npm run generate-api              # after a change to api/helpdesk-api.yaml
 
 Vite's development server forwards the API and the login to the backend on
 port 8080 ([Chapter 18](https://icebergsarecool.github.io/publications/modern-business-applications-java/chapters/18-react-frontend/)).
+Open http://localhost:5173 and log in as one of [the users](#the-users).
+
+## The users
+
+Dev mode and Docker Compose import the same Keycloak realm,
+`backend/app/src/test/resources/helpdesk-realm.json`, with these users;
+each user's password is the user name:
+
+| User | Role |
+| --- | --- |
+| `contact-acme` | A customer contact of ACME |
+| `contact-globex` | A customer contact of Globex |
+| `agent-0815` | A support agent |
+| `lead-network` | A team lead |
+| `auditor` | An auditor, who reads every ticket and the audit trail |
+| `admin` | An administrator of contracts and teams |
+
+## The MCP server in VS Code
+
+The MCP server at `/mcp` gives AI assistants four tools: `find_tickets`,
+`get_ticket`, `create_ticket`, and `add_comment`
+([Chapter 15](https://icebergsarecool.github.io/publications/modern-business-applications-java/chapters/15-rest-and-mcp/)).
+To try them with the agent in VS Code's chat, start the backend in dev
+mode and create `.mcp.json` in the root of this repository:
+
+```json
+{
+  "mcpServers": {
+    "helpdesk": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "oauthClientId": "assistant-desktop"
+    }
+  }
+}
+```
+
+VS Code reads the file when you open this folder and trust it; in
+Restricted Mode it starts no servers from the workspace. To have the
+server in every window, put the same entry in `~/.copilot/mcp-config.json`
+instead.
+
+The server accepts only access tokens. Its first answer is a 401 that
+points to its resource metadata, which names Keycloak, so VS Code finds
+Keycloak although Dev Services give it a new port at every start
+([Chapter 17](https://icebergsarecool.github.io/publications/modern-business-applications-java/chapters/17-security-with-keycloak/)).
+`oauthClientId` names the realm's client for assistants: a public client
+with PKCE that asks for the user's consent and accepts the loopback
+address `http://127.0.0.1:33418/` that VS Code uses for the login.
+
+1. Run **MCP: List Servers**, select `helpdesk`, and choose
+   **Start Server**. When VS Code asks you to authenticate, it opens
+   Keycloak's login page in your browser.
+2. Log in as `contact-acme` or `contact-globex`, and allow the access.
+   The tools work on the tickets of the user's organization, so they are
+   made for customer contacts.
+3. In the Chat view, pick an agent that calls tools, such as **Agent**,
+   and ask, for example, "Which of my tickets are still open?" VS Code asks
+   before each tool call: choose **Allow Once**.
+
+The token holds only `ticket:read`, `ticket:create`, and `ticket:comment`,
+the roles that the client's scope allows, and the audit trail names
+`assistant-desktop` as the acting client. **Show Output** in the server's
+menu shows VS Code's log of the connection. When you start dev mode again,
+Dev Services start a new Keycloak, the helpdesk rejects the old token, and
+VS Code must log in again. The realm accepts only the loopback address,
+so the login works in VS Code on the desktop, not on vscode.dev.
 
 ## The whole system
 
@@ -94,17 +161,8 @@ $ cd ../deploy/compose && docker compose up -d --wait
 
 The base image is replaced because the company's approved one,
 `registry.example.com/base/java-25-runtime`, exists only inside the
-company. Then open http://localhost:8080 and log in as one of these users;
-each user's password is the user name:
-
-| User | Role |
-| --- | --- |
-| `contact-acme` | A customer contact of ACME |
-| `contact-globex` | A customer contact of Globex |
-| `agent-0815` | A support agent |
-| `lead-network` | A team lead |
-| `auditor` | An auditor, who reads every ticket and the audit trail |
-| `admin` | An administrator of contracts and teams |
+company. Then open http://localhost:8080 and log in as one of
+[the users](#the-users).
 
 Grafana runs on http://localhost:3000, and Keycloak's console on
 http://localhost:8180 (`admin`, `admin`). The end-to-end tests run against

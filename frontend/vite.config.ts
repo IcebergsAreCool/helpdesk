@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 
 // In development, the backend runs in Quarkus dev mode. The proxy puts both
 // under one address, so the session cookie works without cross-site settings.
-const backend = "http://localhost:8080";
+// The proxy keeps the browser's Host header, from which the backend builds
+// the login's redirect address; a plain URL here would replace it.
+const backend = { target: "http://localhost:8080", changeOrigin: false };
 
 export default defineConfig({
   plugins: [react()],
